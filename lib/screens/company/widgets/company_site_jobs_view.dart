@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../../features/repositories/company_repository.dart';
 import 'company_applicant_review_sheet.dart';
 
@@ -941,14 +942,16 @@ class _JobApplicantsSheetContentState extends State<_JobApplicantsSheetContent> 
             const Divider(height: 20, color: AppColors.border),
             Expanded(
               child: _isLoadingLive && _apps.isEmpty
-                  ? const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CircularProgressIndicator(color: AppColors.companyPrimary),
-                          SizedBox(height: 12),
-                          Text('Fetching applicants from server...', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                        ],
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: SmartSkeleton.list(
+                        itemCount: 4,
+                        hasLeading: true,
+                        leadingIsCircle: true,
+                        titleWords: 2,
+                        subtitleWords: 2,
+                        hasMeta: false,
+                        hasTags: false,
                       ),
                     )
                   : _apps.isEmpty

@@ -30,7 +30,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
         ),
       );
     } else {
-      // Company -> CompanyLoginScreen (Email / Password)
+      // Sub Contractor -> CompanyLoginScreen (Email / Password)
       Navigator.of(context).push(
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
@@ -136,7 +136,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                               // Role Card 2: Company (Yellow theme)
                               _buildRoleCard(
                                 index: 1,
-                                title: 'Company',
+                                title: 'Sub Contractor',
                                 description:
                                     'Your next skilled crew is ready. Hire verified tradesmen & manage site hiring.',
                                 imageAsset: 'assets/role_company.png',

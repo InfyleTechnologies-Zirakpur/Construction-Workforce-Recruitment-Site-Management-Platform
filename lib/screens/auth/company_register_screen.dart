@@ -297,8 +297,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         await storagePlain.write(key: 'refreshToken', value: refreshToken);
       }
 
-      await storageEncrypted.write(key: 'role', value: 'company');
-      await storagePlain.write(key: 'role', value: 'company');
+      final user = data['user'] ?? (data['data'] is Map ? data['data']['user'] : null);
+      final serverRole = (user is Map && user['role'] != null) ? user['role'].toString() : 'subcontractor';
+      final roleToSave = (serverRole == 'company' || serverRole == 'subcontractor') ? serverRole : 'subcontractor';
+      await storageEncrypted.write(key: 'role', value: roleToSave);
+      await storagePlain.write(key: 'role', value: roleToSave);
       await storageEncrypted.write(key: 'email', value: email);
       await storagePlain.write(key: 'email', value: email);
       await storageEncrypted.write(key: 'emailVerified', value: 'true');
@@ -308,7 +311,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       await storageEncrypted.write(key: 'isProfileComplete', value: 'false');
       await storagePlain.write(key: 'isProfileComplete', value: 'false');
 
-      final user = data['user'] ?? (data['data'] is Map ? data['data']['user'] : null);
       if (user is Map && user['id'] != null) {
         final uid = user['id'].toString();
         await storageEncrypted.write(key: 'userId', value: uid);
@@ -325,7 +327,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Account verified! Complete your company profile details.'),
+          content: Text('Account verified! Complete your sub contractor profile details.'),
           backgroundColor: Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
         ),
@@ -357,7 +359,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       children: [
         Row(
           children: [
-            _buildStepIndicator(0, 'Company Info', Icons.business_rounded),
+            _buildStepIndicator(0, 'Sub Contractor Info', Icons.business_rounded),
             _buildStepConnector(0),
             _buildStepIndicator(1, 'Verify Email', Icons.mark_email_read_rounded),
             _buildStepConnector(1),
@@ -516,7 +518,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Company / Contact Name *',
+            'Sub Contractor / Business Name *',
             style: TextStyle(
               fontSize: context.sp(14),
               fontWeight: FontWeight.w600,
@@ -540,15 +542,15 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             ),
             validator: (v) {
               final s = v?.trim() ?? '';
-              if (s.isEmpty) return 'Company / Contact name is required';
-              if (s.length < 2) return 'Enter a valid company name (minimum 2 characters)';
+              if (s.isEmpty) return 'Sub Contractor / Business name is required';
+              if (s.length < 2) return 'Enter a valid name (minimum 2 characters)';
               return null;
             },
           ),
           SizedBox(height: context.h(16)),
 
           Text(
-            'Official Company Email *',
+            'Official Email *',
             style: TextStyle(
               fontSize: context.sp(14),
               fontWeight: FontWeight.w600,
@@ -1150,10 +1152,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                         const SizedBox(width: 8),
                         Text(
                           switch (_step) {
-                            0 => 'Company Registration',
+                            0 => 'Sub Contractor Registration',
                             1 => 'Verify Email Address',
                             2 => 'Set Account Password',
-                            _ => 'Company Registration',
+                            _ => 'Sub Contractor Registration',
                           },
                           style: const TextStyle(
                             fontSize: 20,
@@ -1187,10 +1189,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                           // Titles
                           Text(
                             switch (_step) {
-                              0 => 'Create Employer Account',
+                              0 => 'Create Sub Contractor Account',
                               1 => 'Verify Your Email',
                               2 => 'Secure Your Account',
-                              _ => 'Company Sign Up',
+                              _ => 'Sub Contractor Sign Up',
                             },
                             style: TextStyle(
                               fontSize: context.sp(26),
@@ -1203,8 +1205,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
                           Text(
                             switch (_step) {
-                              0 => 'Register your company to post site requirements and hire verified skilled workers.',
-                              1 => 'Enter the 6-digit confirmation code sent to your official company inbox.',
+                              0 => 'Register your business to post site requirements and hire verified skilled workers.',
+                              1 => 'Enter the 6-digit confirmation code sent to your official inbox.',
                               2 => 'Create a strong password with letters, digits, and symbols to finish registration.',
                               _ => '',
                             },

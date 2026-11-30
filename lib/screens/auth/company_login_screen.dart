@@ -72,20 +72,22 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
         await storagePlain.write(key: 'refreshToken', value: refresh);
       }
 
-      await storageEncrypted.write(key: 'role', value: 'company');
-      await storagePlain.write(key: 'role', value: 'company');
+      final user = data['user'] ?? data['company'] ?? data;
+      final serverRole = (user is Map && user['role'] != null) ? user['role'].toString() : 'subcontractor';
+      final roleToSave = (serverRole == 'subcontractor' || serverRole == 'company') ? serverRole : 'subcontractor';
+      await storageEncrypted.write(key: 'role', value: roleToSave);
+      await storagePlain.write(key: 'role', value: roleToSave);
       await storageEncrypted.write(key: 'email', value: _email.text.trim());
       await storagePlain.write(key: 'email', value: _email.text.trim());
 
-      final user = data['user'] ?? data['company'] ?? data;
       String compName = '';
       if (user is Map) {
         if (user['isBlocked'] == true) {
-          throw Exception('This company account has been blocked. Please contact support.');
+          throw Exception('This subcontractor account has been blocked. Please contact support.');
         }
 
         final role = user['role']?.toString();
-        if (role != null && role != 'company' && role != 'admin') {
+        if (role != null && role != 'company' && role != 'subcontractor' && role != 'admin') {
           throw Exception('This account is registered as a $role. Please login via the job seeker login.');
         }
 
@@ -221,7 +223,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                       ),
                       const SizedBox(width: 8),
                       const Text(
-                        'Company Login',
+                        'Sub Contractor Login',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -265,7 +267,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
 
                         // Subtitle
                         Text(
-                          'Sign in with your company email to manage jobs, applications and more.',
+                          'Sign in with your sub contractor email to manage jobs, applications and more.',
                           style: TextStyle(
                             fontSize: context.sp(16),
                             color: const Color(0xFF6B7280),
@@ -518,7 +520,7 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                                   ),
                                   child: const Text.rich(
                                     TextSpan(
-                                      text: "Don't have a company account? ",
+                                      text: "Don't have a sub contractor account? ",
                                       style: TextStyle(
                                         color: Color(0xFF6B7280),
                                         fontSize: 16,

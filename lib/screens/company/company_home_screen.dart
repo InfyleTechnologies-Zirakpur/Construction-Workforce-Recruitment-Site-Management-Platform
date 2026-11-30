@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -374,7 +375,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     final rawName = _myProfile?['name']?.toString() ??
         _myProfile?['companyName']?.toString() ??
         _myProfile?['fullName']?.toString() ??
-        'Company Profile';
+        'Sub Contractor Profile';
     final companyName = rawName.replaceAll(RegExp(r'\s+Admin$', caseSensitive: false), '');
     final status = hasProfile
         ? (_myProfile?['verificationStatus'] ?? 'pending').toString().toUpperCase()
@@ -390,9 +391,9 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         if (!hasProfile) {
           final shouldSetup = await AppConfirmDialog.show(
             context,
-            title: 'Company Profile Required',
+            title: 'Sub Contractor Profile Required',
             message:
-                'You must register your company profile credentials before posting job requirements on the platform.',
+                'You must register your sub contractor profile credentials before posting job requirements on the platform.',
             confirmLabel: 'Setup Profile',
             cancelLabel: 'Cancel',
             icon: Icons.business_rounded,
@@ -491,7 +492,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                           const SizedBox(height: 2),
                           Text(
                             hasProfile
-                                ? 'Manage site hiring & company details'
+                                ? 'Manage site hiring & sub contractor details'
                                 : 'Set up credentials to start posting job requirements',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -588,55 +589,105 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.home_outlined, size: 23),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedHome01,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
               ),
               activeIcon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.home, size: 23, color: AppColors.companyPrimary),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedHome02,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
               ),
               label: 'Feed',
             ),
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.group_outlined, size: 23),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedUserGroup,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
               ),
               activeIcon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.group, size: 23, color: AppColors.companyPrimary),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedUserMultiple,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
               ),
               label: 'Applications',
             ),
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.business_center_outlined, size: 23),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedBriefcase01,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
               ),
               activeIcon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.business_center, size: 23, color: AppColors.companyPrimary),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedBriefcase02,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
               ),
               label: 'Site Jobs',
             ),
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.bar_chart_rounded, size: 23),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedAnalytics01,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
               ),
               activeIcon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.bar_chart_rounded, size: 23, color: AppColors.companyPrimary),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedChartHistogram,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
               ),
               label: 'Analytics',
             ),
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.chat_outlined, size: 22),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedChat01,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
               ),
               activeIcon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
-                child: Icon(Icons.chat, size: 22, color: AppColors.companyPrimary),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedChatting01,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
               ),
               label: 'Chats',
             ),
@@ -655,73 +706,115 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
               child: const Icon(Icons.add, color: Colors.white, size: 28),
             )
           : null,
-      body: _tabIndex == 0
-          ? const FeedScreen(isCompany: true)
-          : SafeArea(
-              child: RefreshIndicator(
-                color: AppColors.companyPrimary,
-                onRefresh: _loadCompanyData,
-                child: _isLoading
-                    ? const Padding(padding: EdgeInsets.all(20), child: SmartSkeleton.list(itemCount: 4))
-                    : ListView(
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          if (!_isCompanyVerified) ...[
-                            _companyHeader(textTheme),
-                            const SizedBox(height: 16),
-                          ],
-                          if (_tabIndex == 1)
-                            CompanyApplicationsView(
-                              applications: _applications,
-                              statusFilter: _appStatusFilter,
-                              onStatusFilterChanged: (st) {
-                                setState(() => _appStatusFilter = st);
-                              },
-                              selectedAppIds: _selectedAppIds,
-                              isBulkAction: _isBulkAction,
-                              onBulkShortlist: _bulkShortlist,
-                              onUpdateStatus: _updateAppStatus,
-                              onRefresh: _loadCompanyData,
-                            )
-                          else if (_tabIndex == 2)
-                            CompanySiteJobsView(
-                              companyJobs: _companyJobs,
-                              applications: _applications,
-                              onNewJob: () => CompanyPostJobSheet.show(
-                                context,
-                                myProfile: _myProfile,
-                                onJobPosted: _loadCompanyData,
-                              ),
-                              onPublishJob: _publishJob,
-                              onCloseJob: _closeJob,
-                              onUpdateStatus: _updateAppStatus,
-                              onViewApplicants: () => setState(() => _tabIndex = 1),
-                            )
-                          else if (_tabIndex == 3)
-                            CompanyAnalyticsView(
-                              reportsData: _reportsData,
-                              jobsCount: _companyJobs.length,
-                              applicationsCount: _applications.length,
-                              companyJobs: _companyJobs,
-                              applications: _applications,
-                              onNavigateToJobs: () => setState(() => _tabIndex = 2),
-                              onNavigateToApplications: (status) {
-                                setState(() {
-                                  _appStatusFilter = status;
-                                  _tabIndex = 1;
-                                });
-                              },
-                            )
-                          else
-                            CompanyChatsView(
-                              companyConversations: _companyConversations,
-                              companyUserId: _myProfile?['id']?.toString(),
-                              onRefresh: _loadCompanyData,
-                            ),
+      body: SafeArea(
+        child: _isLoading
+            ? const Padding(
+                padding: EdgeInsets.all(20),
+                child: SmartSkeleton.list(itemCount: 4),
+              )
+            : IndexedStack(
+                index: _tabIndex,
+                children: [
+                  const FeedScreen(isCompany: true),
+                  RefreshIndicator(
+                    color: AppColors.companyPrimary,
+                    onRefresh: _loadCompanyData,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (!_isCompanyVerified) ...[
+                          _companyHeader(textTheme),
+                          const SizedBox(height: 16),
                         ],
-                      ),
+                        CompanyApplicationsView(
+                          applications: _applications,
+                          statusFilter: _appStatusFilter,
+                          onStatusFilterChanged: (st) {
+                            setState(() => _appStatusFilter = st);
+                          },
+                          selectedAppIds: _selectedAppIds,
+                          isBulkAction: _isBulkAction,
+                          onBulkShortlist: _bulkShortlist,
+                          onUpdateStatus: _updateAppStatus,
+                          onRefresh: _loadCompanyData,
+                        ),
+                      ],
+                    ),
+                  ),
+                  RefreshIndicator(
+                    color: AppColors.companyPrimary,
+                    onRefresh: _loadCompanyData,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (!_isCompanyVerified) ...[
+                          _companyHeader(textTheme),
+                          const SizedBox(height: 16),
+                        ],
+                        CompanySiteJobsView(
+                          companyJobs: _companyJobs,
+                          applications: _applications,
+                          onNewJob: () => CompanyPostJobSheet.show(
+                            context,
+                            myProfile: _myProfile,
+                            onJobPosted: _loadCompanyData,
+                          ),
+                          onPublishJob: _publishJob,
+                          onCloseJob: _closeJob,
+                          onUpdateStatus: _updateAppStatus,
+                          onViewApplicants: () => setState(() => _tabIndex = 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                  RefreshIndicator(
+                    color: AppColors.companyPrimary,
+                    onRefresh: _loadCompanyData,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (!_isCompanyVerified) ...[
+                          _companyHeader(textTheme),
+                          const SizedBox(height: 16),
+                        ],
+                        CompanyAnalyticsView(
+                          reportsData: _reportsData,
+                          jobsCount: _companyJobs.length,
+                          applicationsCount: _applications.length,
+                          companyJobs: _companyJobs,
+                          applications: _applications,
+                          onNavigateToJobs: () => setState(() => _tabIndex = 2),
+                          onNavigateToApplications: (status) {
+                            setState(() {
+                              _appStatusFilter = status;
+                              _tabIndex = 1;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  RefreshIndicator(
+                    color: AppColors.companyPrimary,
+                    onRefresh: _loadCompanyData,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (!_isCompanyVerified) ...[
+                          _companyHeader(textTheme),
+                          const SizedBox(height: 16),
+                        ],
+                        CompanyChatsView(
+                          companyConversations: _companyConversations,
+                          companyUserId: _myProfile?['id']?.toString(),
+                          onRefresh: _loadCompanyData,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
+      ),
       ),
     );
   }

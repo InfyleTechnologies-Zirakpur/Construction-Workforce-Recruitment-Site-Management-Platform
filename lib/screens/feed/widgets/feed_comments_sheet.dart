@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
+import '../../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../../features/bloc/worker_blocs.dart';
 
 class FeedCommentsSheet extends StatefulWidget {
@@ -62,9 +63,9 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
           if (resolvedName != null && resolvedName.isNotEmpty) {
             _myAuthorName = resolvedName;
           }
-          if (role == 'company') {
+          if (role == 'company' || role == 'subcontractor') {
             _userIsCompany = true;
-            _myAuthorRole = 'Hiring Employer';
+            _myAuthorRole = 'Sub Contractor';
           }
         });
       }
@@ -199,7 +200,18 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
                       child: _isLoadingComments &&
                               (_liveComments == null || _liveComments!.isEmpty) &&
                               post.comments.isEmpty
-                          ? Center(child: CircularProgressIndicator(color: _themePrimary))
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              child: SmartSkeleton.list(
+                                itemCount: 3,
+                                hasLeading: true,
+                                leadingIsCircle: true,
+                                titleWords: 1,
+                                subtitleWords: 2,
+                                hasMeta: false,
+                                hasTags: false,
+                              ),
+                            )
                           : (commentsList.isEmpty
                               ? Center(
                                   child: Column(

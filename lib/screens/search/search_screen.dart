@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/search/job_filters.dart';
 import '../../features/search/job_filters_sheet.dart';
@@ -70,10 +71,23 @@ class _SearchScreenState extends State<SearchScreen> {
     _jobController = TextEditingController(text: widget.initialQuery ?? '');
     _locationController = TextEditingController(text: widget.initialLocation ?? '');
 
-    _jobController.addListener(() => setState(() {}));
-    _locationController.addListener(() => setState(() {}));
-    _jobFocus.addListener(() => setState(() {}));
-    _locationFocus.addListener(() => setState(() {}));
+    bool lastJobNotEmpty = _jobController.text.isNotEmpty;
+    _jobController.addListener(() {
+      final nowNotEmpty = _jobController.text.isNotEmpty;
+      if (nowNotEmpty != lastJobNotEmpty) {
+        lastJobNotEmpty = nowNotEmpty;
+        if (mounted) setState(() {});
+      }
+    });
+
+    bool lastLocNotEmpty = _locationController.text.isNotEmpty;
+    _locationController.addListener(() {
+      final nowNotEmpty = _locationController.text.isNotEmpty;
+      if (nowNotEmpty != lastLocNotEmpty) {
+        lastLocNotEmpty = nowNotEmpty;
+        if (mounted) setState(() {});
+      }
+    });
 
     _loadRecentSearches();
 
@@ -703,10 +717,16 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildSearchResults(List<Job> allJobs, LoadState<List<Job>> state) {
     if (state is Loading<List<Job>>) {
-      return const Center(
-        child: CircularProgressIndicator(
-          strokeWidth: 2.5,
-          color: AppColors.primary,
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: SmartSkeleton.list(
+          itemCount: 4,
+          hasLeading: false,
+          titleWords: 3,
+          subtitleWords: 2,
+          hasMeta: true,
+          hasTags: true,
+          tagCount: 2,
         ),
       );
     }

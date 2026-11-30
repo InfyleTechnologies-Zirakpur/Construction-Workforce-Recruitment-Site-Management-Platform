@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
 import '../../features/repositories/worker_repository.dart';
@@ -58,7 +59,7 @@ class _FeedScreenState extends State<FeedScreen> {
       final role = await storage.read(key: 'role');
       if (mounted && role != null) {
         setState(() {
-          _isCompany = role == 'company';
+          _isCompany = role == 'company' || role == 'subcontractor';
         });
       }
     } catch (_) {}
@@ -339,27 +340,17 @@ class _FeedScreenState extends State<FeedScreen> {
               BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
                 builder: (context, state) {
                   if (state is Idle || state is Loading) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 60),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(
-                              color: _themePrimary,
-                              strokeWidth: 3.5,
-                            ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'Loading posts...',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: SmartSkeleton.list(
+                        itemCount: 4,
+                        hasLeading: true,
+                        leadingIsCircle: true,
+                        titleWords: 3,
+                        subtitleWords: 4,
+                        hasMeta: true,
+                        hasTags: true,
+                        tagCount: 2,
                       ),
                     );
                   }

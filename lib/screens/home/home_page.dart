@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
@@ -424,15 +425,16 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
         backgroundColor: AppColors.background,
         appBar: HomeAppBar(navIndex: _navIndex),
-        body: _navIndex == 4
-            ? const WorkerProfileScreen()
-            : _navIndex == 3
-            ? MessagesScreen(onExploreJobs: () => setState(() => _navIndex = 1))
-            : _navIndex == 2
-            ? MyJobsScreen(onExploreJobs: () => setState(() => _navIndex = 1))
-            : _navIndex == 0
-            ? const FeedScreen(isCompany: false)
-            : _buildJobsTab(context),
+        body: IndexedStack(
+          index: _navIndex,
+          children: [
+            const FeedScreen(isCompany: false),
+            _buildJobsTab(context),
+            MyJobsScreen(onExploreJobs: () => setState(() => _navIndex = 1)),
+            MessagesScreen(onExploreJobs: () => setState(() => _navIndex = 1)),
+            const WorkerProfileScreen(),
+          ],
+        ),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
             backgroundColor: AppColors.card,
@@ -476,28 +478,78 @@ class _HomePageState extends State<HomePage> {
               height: 64,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedHome01,
+                    color: AppColors.textSecondary,
+                    size: 23.0,
+                    strokeWidth: 1.8,
+                  ),
+                  selectedIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedHome02,
+                    color: AppColors.primary,
+                    size: 23.0,
+                    strokeWidth: 2.5,
+                  ),
                   label: 'Home',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.business_center_outlined),
-                  selectedIcon: Icon(Icons.business_center_rounded),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedBriefcase01,
+                    color: AppColors.textSecondary,
+                    size: 23.0,
+                    strokeWidth: 1.8,
+                  ),
+                  selectedIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedBriefcase02,
+                    color: AppColors.primary,
+                    size: 23.0,
+                    strokeWidth: 2.5,
+                  ),
                   label: 'Jobs',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.bookmark_border_rounded),
-                  selectedIcon: Icon(Icons.bookmark_rounded),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedBookmark02,
+                    color: AppColors.textSecondary,
+                    size: 23.0,
+                    strokeWidth: 1.8,
+                  ),
+                  selectedIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedBookMarked,
+                    color: AppColors.primary,
+                    size: 23.0,
+                    strokeWidth: 2.5,
+                  ),
                   label: 'My Jobs',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.chat_bubble_outline_rounded),
-                  selectedIcon: Icon(Icons.chat_bubble_rounded),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedBubbleChat,
+                    color: AppColors.textSecondary,
+                    size: 23.0,
+                    strokeWidth: 1.8,
+                  ),
+                  selectedIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedChatting01,
+                    color: AppColors.primary,
+                    size: 23.0,
+                    strokeWidth: 2.5,
+                  ),
                   label: 'Messages',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedUser,
+                    color: AppColors.textSecondary,
+                    size: 23.0,
+                    strokeWidth: 1.8,
+                  ),
+                  selectedIcon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedUserAccount,
+                    color: AppColors.primary,
+                    size: 23.0,
+                    strokeWidth: 2.5,
+                  ),
                   label: 'Profile',
                 ),
               ],

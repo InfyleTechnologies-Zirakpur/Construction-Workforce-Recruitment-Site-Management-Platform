@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import 'widgets/my_job_card.dart';
 import 'widgets/my_jobs_stats_bar.dart';
@@ -357,26 +358,15 @@ class _MyJobsScreenState extends State<MyJobsScreen> {
             builder: (context, state) {
               if (state is Idle<List<Job>> || state is Loading<List<Job>>) {
                 return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 60),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min, 
-                      children: [
-                        CircularProgressIndicator(
-                          color: AppColors.primary,
-                          strokeWidth: 3.5,
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          'Loading jobs...',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: SmartSkeleton.list(
+                    itemCount: 4,
+                    hasLeading: false,
+                    titleWords: 3,
+                    subtitleWords: 2,
+                    hasMeta: true,
+                    hasTags: true,
+                    tagCount: 2,
                   ),
                 );
               }

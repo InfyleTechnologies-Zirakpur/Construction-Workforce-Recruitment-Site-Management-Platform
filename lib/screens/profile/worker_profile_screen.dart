@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../auth/login_screen.dart';
 import 'complete_profile_screen.dart';
@@ -213,26 +214,16 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       builder: (context, state) {
         if (state is Idle<WorkerProfile> || state is Loading<WorkerProfile>) {
           return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 60),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(
-                    color: AppColors.primary,
-                    strokeWidth: 3.5,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Loading profile...',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: SmartSkeleton.list(
+              itemCount: 3,
+              hasLeading: true,
+              leadingIsCircle: true,
+              titleWords: 2,
+              subtitleWords: 3,
+              hasMeta: true,
+              hasTags: true,
+              tagCount: 3,
             ),
           );
         }

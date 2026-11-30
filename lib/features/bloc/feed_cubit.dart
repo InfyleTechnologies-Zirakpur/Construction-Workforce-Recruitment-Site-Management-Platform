@@ -244,7 +244,7 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
               ? savedFullName!
               : ((savedName?.isNotEmpty == true)
                   ? savedName!
-                  : (role == 'company' ? 'Company' : 'Me')));
+                  : (role == 'company' || role == 'subcontractor' ? 'Sub Contractor' : 'Me')));
 
       final enriched = items.map((c) {
         String effectiveName = c.authorName;
