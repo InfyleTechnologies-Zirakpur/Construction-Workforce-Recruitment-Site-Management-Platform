@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
@@ -11,12 +12,16 @@ import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
 import '../../features/repositories/worker_repository.dart';
 import '../company/company_profile_screen.dart';
+import '../company/widgets/company_app_bar.dart';
+import '../company/widgets/company_home_skeleton.dart';
+import '../company/widgets/work_post_card.dart';
 import '../profile/worker_profile_screen.dart';
 import 'create_feed_screen.dart';
 import 'widgets/feed_comments_sheet.dart';
 import 'widgets/feed_post_card.dart';
 import 'widgets/feed_share_sheet.dart';
 import 'widgets/feed_stats_bar.dart';
+import 'widgets/gradient_header_layout.dart';
 
 class FeedScreen extends StatefulWidget {
   final bool? isCompany;
@@ -27,13 +32,18 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> {
-  // 0 = All Feed, 1 = My Posts
+  // 0 = All Updates, 1 = Work Packages, 2 = Community, 3 = My Posts
   int _selectedFilter = 0;
 
   int _activeJobs = 0;
   int _newJobsToday = 0;
   late bool _isCompany;
   String? _userAvatarUrl;
+  String? _companyName;
+
+  List<Map<String, dynamic>> _workPosts = List<Map<String, dynamic>>.from(CompanyRepository.defaultWorkPosts);
+  bool _loadingWorkPosts = false;
+  final Set<String> _savedWorkPostIds = {};
 
   @override
   void initState() {
@@ -44,9 +54,40 @@ class _FeedScreenState extends State<FeedScreen> {
     }
     _loadJobCounts();
     _loadUserProfile();
+    _loadWorkPosts();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<FeedCubit>().load();
+      }
+    });
+  }
+
+  Future<void> _loadWorkPosts() async {
+    setState(() => _loadingWorkPosts = true);
+    try {
+      final posts = await CompanyRepository().getWorkPosts();
+      if (mounted) {
+        setState(() {
+          _workPosts = posts;
+          _loadingWorkPosts = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _workPosts = List<Map<String, dynamic>>.from(CompanyRepository.defaultWorkPosts);
+          _loadingWorkPosts = false;
+        });
+      }
+    }
+  }
+
+  void _toggleSaveWorkPost(String id) {
+    setState(() {
+      if (_savedWorkPostIds.contains(id)) {
+        _savedWorkPostIds.remove(id);
+      } else {
+        _savedWorkPostIds.add(id);
       }
     });
   }
@@ -86,6 +127,10 @@ class _FeedScreenState extends State<FeedScreen> {
       if (mounted && avatar != null && avatar.isNotEmpty) {
         setState(() => _userAvatarUrl = avatar);
       }
+      final savedName = await storage.read(key: 'companyName');
+      if (mounted && savedName != null && savedName.isNotEmpty) {
+        setState(() => _companyName = savedName);
+      }
       if (_isCompany) {
         final profile = await CompanyRepository().getMyCompanyProfile();
         if (mounted && profile != null) {
@@ -95,6 +140,7 @@ class _FeedScreenState extends State<FeedScreen> {
           }
           final compName = (profile['name'] ?? profile['companyName'] ?? profile['businessName'])?.toString();
           if (compName != null && compName.trim().isNotEmpty) {
+            setState(() => _companyName = compName.trim());
             await storage.write(key: 'companyName', value: compName.trim());
           }
         }
@@ -149,8 +195,6 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-
-
   Color get _themePrimary => _isCompany ? AppColors.companyPrimary : AppColors.primary;
 
   void _openCreatePost() {
@@ -158,7 +202,7 @@ class _FeedScreenState extends State<FeedScreen> {
         .push<bool>(MaterialPageRoute(builder: (_) => CreateFeedScreen(isCompany: _isCompany)))
         .then((created) {
       if (created == true && mounted) {
-        setState(() => _selectedFilter = 1);
+        setState(() => _selectedFilter = 3);
       }
     });
   }
@@ -228,6 +272,15 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
+  Widget _buildHeader(BuildContext context, double progress) {
+    return CompanyAppBar(
+      logoUrl: _userAvatarUrl,
+      companyName: _companyName,
+      onProfileTap: _openMyProfile,
+      gradientProgress: progress,
+    );
+  }
+
   Widget _buildFilterChip(String label, int index) {
     final isSelected = _selectedFilter == index;
     final activeBg = _isCompany ? AppColors.companyTagBackground : AppColors.peachBackground;
@@ -259,10 +312,119 @@ class _FeedScreenState extends State<FeedScreen> {
     );
   }
 
+  Widget _buildEmptyState(
+    TextTheme textTheme,
+    String subtitle, {
+    String title = 'No post here',
+    bool showCreate = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: _themePrimary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.feed_outlined,
+                size: 44,
+                color: _themePrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 20,
+                color: AppColors.dark,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 15,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (_isCompany && showCreate) ...[
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: _openCreatePost,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Create Post'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _themePrimary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWorkPostCard(Map<String, dynamic> wp) {
+    final wpId = wp['id']?.toString() ?? '';
+    return WorkPostCard(
+      post: wp,
+      isSaved: _savedWorkPostIds.contains(wpId),
+      onSaveToggle: () => _toggleSaveWorkPost(wpId),
+      onApplied: (updated) {
+        setState(() {
+          final idx = _workPosts.indexWhere((p) => p['id'] == wpId);
+          if (idx != -1) _workPosts[idx] = updated;
+        });
+      },
+    );
+  }
+
+  Widget _buildFeedPost(FeedPost post) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: FeedPostCard(
+        post: post,
+        formattedTime: _formatTime(post.createdAt),
+        onLikeToggle: () => context.read<FeedCubit>().toggleLike(post.id),
+        onCommentTap: () => _showCommentsModal(post),
+        onShareTap: () => _showShareModal(post),
+        onEditTap: post.isMyPost ? () => _openEditPost(post) : null,
+        onDeleteTap: post.isMyPost ? () => _confirmDeletePost(post) : null,
+        onProfileTap: () => _openAuthorProfile(post),
+        isCompany: _isCompany,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
+    if (!_isCompany) {
+      return _buildWorkerFeed(context, textTheme);
+    }
+
+    return _buildCompanyFeed(context, textTheme);
+  }
+
+  Widget _buildWorkerFeed(BuildContext context, TextTheme textTheme) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -285,7 +447,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _isCompany ? 'Company Feed' : 'Industry Feed',
+                    'Industry Feed',
                     style: textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: AppColors.dark,
@@ -304,35 +466,21 @@ class _FeedScreenState extends State<FeedScreen> {
               ),
               const SizedBox(height: 14),
 
-
               // Feed Highlights Stat Bar
               FeedStatsBar(
                 activeJobs: _activeJobs,
                 newJobsToday: _newJobsToday,
-                isCompany: _isCompany,
+                isCompany: false,
               ),
 
-              // Section Header & Segment Control matching TradeFilterBar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Latest Updates',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
-                      color: AppColors.dark,
-                    ),
-                  ),
-                  if (_isCompany)
-                    Row(
-                      children: [
-                        _buildFilterChip('All Feed', 0),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('My Posts', 1),
-                      ],
-                    ),
-                ],
+              // Section Header
+              Text(
+                'Latest Updates',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  color: AppColors.dark,
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -372,94 +520,20 @@ class _FeedScreenState extends State<FeedScreen> {
                     );
                   }
 
-                  final allPosts = (state as Loaded<List<FeedPost>>).data;
-                  final posts = _selectedFilter == 1
-                      ? allPosts.where((p) => p.isMyPost).toList()
-                      : allPosts;
+                  final loadedList = (state is Loaded<List<FeedPost>>) ? state.data : <FeedPost>[];
+                  final allPosts = loadedList.isNotEmpty ? loadedList : FeedCubit.defaultFeedPosts;
 
-                  if (posts.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                color: _themePrimary.withValues(alpha: 0.08),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.feed_outlined,
-                                size: 44,
-                                color: _themePrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No post here',
-                              style: textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 20,
-                                color: AppColors.dark,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _selectedFilter == 1
-                                  ? 'You haven\'t posted anything yet'
-                                  : 'No feed posts available right now',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontSize: 15,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            if (_isCompany) ...[
-                              const SizedBox(height: 18),
-                              ElevatedButton.icon(
-                                onPressed: _openCreatePost,
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Create Post'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _themePrimary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                  if (allPosts.isEmpty) {
+                    return _buildEmptyState(
+                      textTheme,
+                      'No feed posts available right now',
+                      title: 'No Posts Available',
+                      showCreate: false,
                     );
                   }
 
                   return Column(
-                    children: posts.map((post) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: FeedPostCard(
-                          post: post,
-                          formattedTime: _formatTime(post.createdAt),
-                          onLikeToggle: () => context.read<FeedCubit>().toggleLike(post.id),
-                          onCommentTap: () => _showCommentsModal(post),
-                          onShareTap: () => _showShareModal(post),
-                          onEditTap: post.isMyPost ? () => _openEditPost(post) : null,
-                          onDeleteTap: post.isMyPost ? () => _confirmDeletePost(post) : null,
-                          onProfileTap: () => _openAuthorProfile(post),
-                          isCompany: _isCompany,
-                        ),
-                      );
-                    }).toList(),
+                    children: allPosts.map(_buildFeedPost).toList(),
                   );
                 },
               ),
@@ -468,26 +542,274 @@ class _FeedScreenState extends State<FeedScreen> {
           ),
         ),
       ),
-      floatingActionButton: _isCompany
-          ? FloatingActionButton.extended(
-              onPressed: _openCreatePost,
-              backgroundColor: _themePrimary,
-              elevation: 2,
-              highlightElevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              icon: const Icon(Icons.edit, color: Colors.white, size: 20),
-              label: const Text(
-                'Create Post',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
+    );
+  }
+
+  Widget _buildCompanyFeed(BuildContext context, TextTheme textTheme) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: GradientHeaderLayout(
+        color: _themePrimary, // top gradient color
+        headerBuilder: _buildHeader,
+        child: RefreshIndicator(
+          color: _themePrimary,
+          onRefresh: () async {
+            await Future.wait([
+              _loadJobCounts(),
+              _loadUserProfile(),
+              _loadWorkPosts(),
+            ]);
+            if (context.mounted) {
+              await context.read<FeedCubit>().load(refresh: true);
+            }
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            children: [
+              // Filter Tabs (All Updates, Work Packages, Community, My Posts)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildFilterChip('All Updates', 0),
+                    const SizedBox(width: 8),
+                    _buildFilterChip('Work Packages (${_workPosts.length})', 1),
+                    const SizedBox(width: 8),
+                    _buildFilterChip('Community', 2),
+                    if (_isCompany) ...[
+                      const SizedBox(width: 8),
+                      _buildFilterChip('My Posts', 3),
+                    ],
+                  ],
                 ),
               ),
-            )
-          : null,
+              const SizedBox(height: 14),
+
+              // Posts List Section
+              BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
+                builder: (context, state) {
+                  if (state is Idle || state is Loading) {
+                    if (_selectedFilter == 1 && !_loadingWorkPosts && _workPosts.isNotEmpty) {
+                      // Already loaded work posts, render immediately
+                    } else {
+                      return Skeletonizer(
+                        enabled: true,
+                        effect: const ShimmerEffect(
+                          baseColor: Color(0xFFE2E8F0),
+                          highlightColor: Color(0xFFF8FAFC),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_selectedFilter != 2 && _selectedFilter != 3) ...[
+                              const WorkPostCardSkeleton(),
+                              const WorkPostCardSkeleton(),
+                            ],
+                            if (_selectedFilter != 1) ...[
+                              const FeedPostCardSkeleton(showMedia: true),
+                              const FeedPostCardSkeleton(showMedia: false),
+                            ],
+                          ],
+                        ),
+                      );
+                    }
+                  }
+
+                  if (state is Failed<List<FeedPost>>) {
+                    if (_selectedFilter == 1 && _workPosts.isNotEmpty) {
+                      // Allow browsing work posts even if feed fails
+                    } else if (_selectedFilter == 0 && _workPosts.isNotEmpty) {
+                      // Show work posts and then error/retry for feed
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ..._workPosts.map(_buildWorkPostCard),
+                          const SizedBox(height: 16),
+                          Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Failed to load feed posts', style: textTheme.titleSmall),
+                                const SizedBox(height: 8),
+                                ElevatedButton(
+                                  onPressed: () => context.read<FeedCubit>().load(),
+                                  style: ElevatedButton.styleFrom(backgroundColor: _themePrimary),
+                                  child: const Text('Retry Feed', style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    } else {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('Failed to load feed', style: textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            ElevatedButton(
+                              onPressed: () => context.read<FeedCubit>().load(),
+                              style: ElevatedButton.styleFrom(backgroundColor: _themePrimary),
+                              child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                  }
+
+                  final loadedList = (state is Loaded<List<FeedPost>>) ? state.data : <FeedPost>[];
+                  final allPosts = loadedList.isNotEmpty ? loadedList : FeedCubit.defaultFeedPosts;
+
+                  // Filter 1: Work Packages Only
+                  if (_selectedFilter == 1) {
+                    if (_workPosts.isEmpty) {
+                      return _buildEmptyState(
+                        textTheme,
+                        'No work packages available at the moment',
+                        title: 'No Work Packages',
+                        showCreate: false,
+                      );
+                    }
+                    return Column(
+                      children: _workPosts.map(_buildWorkPostCard).toList(),
+                    );
+                  }
+
+                  // Filter 2: Community Feed Only
+                  if (_selectedFilter == 2) {
+                    if (allPosts.isEmpty) {
+                      return _buildEmptyState(
+                        textTheme,
+                        'No community posts available right now',
+                        title: 'No Community Posts',
+                        showCreate: _isCompany,
+                      );
+                    }
+                    return Column(
+                      children: allPosts.map(_buildFeedPost).toList(),
+                    );
+                  }
+
+                  // Filter 3: My Posts Only
+                  if (_selectedFilter == 3) {
+                    final myPosts = allPosts.where((p) => p.isMyPost).toList();
+                    if (myPosts.isEmpty) {
+                      return _buildEmptyState(
+                        textTheme,
+                        'You haven\'t posted anything yet',
+                        title: 'No Posts Yet',
+                        showCreate: _isCompany,
+                      );
+                    }
+                    return Column(
+                      children: myPosts.map(_buildFeedPost).toList(),
+                    );
+                  }
+
+                  // Filter 0: All Updates (Both Work Packages & Community Feed)
+                  final showWork = _workPosts.isNotEmpty;
+                  final showFeed = allPosts.isNotEmpty;
+
+                  if (!showWork && !showFeed) {
+                    return _buildEmptyState(
+                      textTheme,
+                      'No updates or posts available right now',
+                      title: 'Feed is Empty',
+                      showCreate: _isCompany,
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Work Packages Section in All Updates
+                      if (showWork) ...[
+                        Row(
+                          children: [
+                            Icon(Icons.engineering_rounded, size: 18, color: _themePrimary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Available Work Packages',
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.dark,
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${_workPosts.length} open',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _themePrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ..._workPosts.map(_buildWorkPostCard),
+                        const SizedBox(height: 10),
+                      ],
+
+                      // Community Posts Section in All Updates
+                      if (showFeed) ...[
+                        if (showWork) ...[
+                          Row(
+                            children: [
+                              Icon(Icons.dynamic_feed_rounded, size: 18, color: _themePrimary),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Community Updates',
+                                style: textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.dark,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        ...allPosts.map(_buildFeedPost),
+                      ],
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 60),
+            ],
+          ),
+        ),
+      ),
+      // floatingActionButton: _isCompany
+      //     ? FloatingActionButton.extended(
+      //         onPressed: _openCreatePost,
+      //         backgroundColor: _themePrimary,
+      //         elevation: 2,
+      //         highlightElevation: 4,
+      //         shape: RoundedRectangleBorder(
+      //           borderRadius: BorderRadius.circular(16),
+      //         ),
+      //         icon: const Icon(Icons.edit, color: Colors.white, size: 20),
+      //         label: const Text(
+      //           'Create Post',
+      //           style: TextStyle(
+      //             color: Colors.white,
+      //             fontWeight: FontWeight.w700,
+      //             fontSize: 16,
+      //           ),
+      //         ),
+      //       )
+      //     : null,
     );
   }
 }

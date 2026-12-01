@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/construction_skills.dart';
 import '../../core/models/models.dart';
 import '../../core/utils/api_error_parser.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
@@ -19,7 +20,6 @@ import 'widgets/complete_profile_hero_card.dart';
 import 'widgets/complete_profile_section_card.dart';
 import 'widgets/complete_profile_stats_bar.dart';
 import 'widgets/complete_profile_trade_grid.dart';
-import 'widgets/complete_profile_wage_studio.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key, required this.phoneNumber});
@@ -33,14 +33,16 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   String _workerName = '';
   final _cityController = TextEditingController();
-  final _salaryController = TextEditingController(text: '700');
   final _emailController = TextEditingController();
+  final _skillSearchController = TextEditingController();
   final _experienceRoleController = TextEditingController();
   final _experienceCompanyController = TextEditingController();
   final _experienceYearsController = TextEditingController(text: '1');
 
-  String _selectedTrade = 'Electrician';
-  List<String> _selectedTrades = ['Electrician'];
+  String _selectedTrade = 'Site Engineer';
+  List<String> _selectedTrades = ['Site Engineer'];
+  String _selectedSkillCategoryKey = 'all';
+  String _skillSearchQuery = '';
 
   Uint8List? _photoBytes;
   bool _isUploadingPhoto = false;
@@ -51,38 +53,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   };
   String? _uploadingDocType;
 
-  static const List<Map<String, dynamic>> _tradeOptions = [
-    {
-      'name': 'Electrician',
-      'specialty': 'Wiring • Panels ',
-      'icon': Icons.bolt_rounded,
-    },
-    {
-      'name': 'Plumber',
-      'specialty': 'Piping • Sanitary',
-      'icon': Icons.plumbing_rounded,
-    },
-    {
-      'name': 'Mason (Mistri)',
-      'specialty': 'Brickwork • Plaster',
-      'icon': Icons.foundation_rounded,
-    },
-    {
-      'name': 'Carpenter',
-      'specialty': 'Woodwork • Doors',
-      'icon': Icons.carpenter_rounded,
-    },
-    {
-      'name': 'Painter',
-      'specialty': 'Wall Putty • Polish',
-      'icon': Icons.format_paint_rounded,
-    },
-    {
-      'name': 'Welder',
-      'specialty': 'Arc Welding • Steel ',
-      'icon': Icons.hardware_rounded,
-    },
-  ];
+  List<Map<String, dynamic>> get _filteredTradeOptions {
+    final cats = ConstructionSkills.categories;
+    final List<String> pool;
+    if (_selectedSkillCategoryKey == 'all') {
+      pool = ConstructionSkills.allSkills;
+    } else {
+      pool = cats
+          .where((c) => c.key == _selectedSkillCategoryKey)
+          .expand((c) => c.skills)
+          .toList();
+    }
+    final q = _skillSearchQuery.trim().toLowerCase();
+    final matched = q.isEmpty
+        ? pool
+        : pool
+            .where((s) =>
+                s.toLowerCase().contains(q) ||
+                ConstructionSkills.specialtyFor(s).toLowerCase().contains(q))
+            .toList();
+    return ConstructionSkills.buildOptionMaps(matched);
+  }
 
   static const List<String> _citySuggestions = [
     'Mohali',
@@ -114,13 +105,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     },
   ];
 
-  static const List<String> _wagePills = ['500', '700', '900', '1200', '1500'];
-
   @override
   void initState() {
     super.initState();
     _cityController.addListener(() => setState(() {}));
-    _salaryController.addListener(() => setState(() {}));
     _emailController.addListener(() => setState(() {}));
     _experienceRoleController.addListener(() => setState(() {}));
     _experienceCompanyController.addListener(() => setState(() {}));
@@ -150,10 +138,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         }
         if (profile.email != null && profile.email!.isNotEmpty) {
           _emailController.text = profile.email!;
-        }
-        if (profile.salaryExpectation.isNotEmpty) {
-          final digits = profile.salaryExpectation.replaceAll(RegExp(r'[^0-9]'), '');
-          if (digits.isNotEmpty) _salaryController.text = digits;
         }
         if (profile.skills.isNotEmpty) {
           setState(() {
@@ -187,8 +171,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   @override
   void dispose() {
     _cityController.dispose();
-    _salaryController.dispose();
     _emailController.dispose();
+    _skillSearchController.dispose();
     _experienceRoleController.dispose();
     _experienceCompanyController.dispose();
     _experienceYearsController.dispose();
@@ -198,7 +182,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   double _calculateProgress() {
     int points = 30; // Name already verified and set at signup
     if (_cityController.text.trim().isNotEmpty) points += 25;
-    if (_salaryController.text.trim().isNotEmpty) points += 25;
+    if (_selectedTrades.isNotEmpty) points += 25;
     if (_uploadedDocs['skill_certificate'] != null) points += 20;
     return (points / 100).clamp(0.0, 1.0);
   }
@@ -282,12 +266,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     }
   }
 
-  void _stepWage(int delta) {
-    final current = int.tryParse(_salaryController.text.trim()) ?? 700;
-    final next = (current + delta).clamp(300, 5000);
-    setState(() => _salaryController.text = next.toString());
-  }
-
   bool _isSavingProfile = false;
 
   void _saveProfile() {
@@ -298,8 +276,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       return;
     }
 
-    final wage = _salaryController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
-    final salaryString = wage.isNotEmpty ? wage : '700';
     final email = _emailController.text.trim();
     final effectiveSkills = _selectedTrades.isNotEmpty ? _selectedTrades : [_selectedTrade];
 
@@ -320,7 +296,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       if (_workerName.isNotEmpty) 'name': _workerName,
       'city': _cityController.text.trim(),
       'skills': effectiveSkills,
-      'salaryExpectation': salaryString,
       'experience': experienceList,
       'education': const [],
     };
@@ -448,8 +423,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
                     // 2. LIVE SUMMARY STATS BAR
                     CompleteProfileStatsBar(
-                      wage: '₹${_salaryController.text.trim().isEmpty ? '700' : _salaryController.text.trim()}/day',
+                      city: _cityController.text,
                       selectedTrade: _selectedTrade,
+                      selectedCount: _selectedTrades.length,
                       uploadedDocsCount: _countUploadedDocs(),
                     ),
                     const SizedBox(height: 14),
@@ -463,49 +439,154 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // 4. SELECT YOUR TRADE STUDIO (Up to 4 Skills)
+                    // 4. SELECT YOUR TRADE / EQUIPMENT SKILLS (Up to 4 Skills)
                     CompleteProfileSectionCard(
-                      title: 'Select Trade Skills',
-                      subtitle: 'Choose your construction skills (select up to 4)',
+                      title: 'Select Skills & Role',
+                      subtitle: 'Choose up to 4 construction, machinery & site skills',
                       icon: Icons.handyman_rounded,
-                      child: CompleteProfileTradeGrid(
-                        tradeOptions: _tradeOptions,
-                        selectedTrade: _selectedTrade,
-                        selectedTrades: _selectedTrades,
-                        onTradeSelected: (trade) {
-                          setState(() {
-                            if (_selectedTrades.contains(trade)) {
-                              if (_selectedTrades.length > 1) {
-                                _selectedTrades.remove(trade);
-                              }
-                            } else {
-                              if (_selectedTrades.length < 4) {
-                                _selectedTrades.add(trade);
-                              } else {
-                                _showSnack('Maximum 4 trade skills can be selected.');
-                              }
-                            }
-                            _selectedTrade = _selectedTrades.first;
-                            if (_experienceRoleController.text.isEmpty) {
-                              _experienceRoleController.text = _selectedTrade;
-                            }
-                          });
-                        },
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.peachBackground,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.peachBorder),
+                        ),
+                        child: Text(
+                          '${_selectedTrades.length}/4',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.peachText,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Selected Skills Chips
+                          if (_selectedTrades.isNotEmpty) ...[
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _selectedTrades.map((skill) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.peachBackground,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: AppColors.peachBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        skill,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.peachText,
+                                        ),
+                                      ),
+                                      if (_selectedTrades.length > 1) ...[
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedTrades.remove(skill);
+                                              _selectedTrade = _selectedTrades.first;
+                                            });
+                                          },
+                                          child: const Icon(Icons.close_rounded, size: 14, color: AppColors.primary),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
 
-                    // 5. DAILY WAGE RATE STUDIO
-                    CompleteProfileSectionCard(
-                      title: 'Expected Daily Wage',
-                      subtitle: 'Set your baseline wage rate for daily site work',
-                      icon: Icons.payments_rounded,
-                      child: CompleteProfileWageStudio(
-                        salaryController: _salaryController,
-                        selectedTrade: _selectedTrade,
-                        wagePills: _wagePills,
-                        onStepWage: _stepWage,
-                        onSelectPreset: (rate) => setState(() => _salaryController.text = rate),
+                          // Search Skills Input
+                          TextField(
+                            controller: _skillSearchController,
+                            onChanged: (v) => setState(() => _skillSearchQuery = v),
+                            decoration: InputDecoration(
+                              hintText: 'Search Site Engineer, JCB, Dumper Driver, QS...',
+                              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                              prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.textSecondary),
+                              suffixIcon: _skillSearchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear_rounded, size: 16),
+                                      onPressed: () {
+                                        _skillSearchController.clear();
+                                        setState(() => _skillSearchQuery = '');
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: const Color(0xFFF8FAFC),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: AppColors.border),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(color: AppColors.border),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Category Filter Pills
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildCategoryPill('all', 'All'),
+                                for (final cat in ConstructionSkills.categories) ...[
+                                  const SizedBox(width: 6),
+                                  _buildCategoryPill(cat.key, cat.shortLabel),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Skills Grid (Filtered)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 280),
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              child: CompleteProfileTradeGrid(
+                                tradeOptions: _filteredTradeOptions,
+                                selectedTrade: _selectedTrade,
+                                selectedTrades: _selectedTrades,
+                                onTradeSelected: (trade) {
+                                  setState(() {
+                                    if (_selectedTrades.contains(trade)) {
+                                      if (_selectedTrades.length > 1) {
+                                        _selectedTrades.remove(trade);
+                                      }
+                                    } else {
+                                      if (_selectedTrades.length < 4) {
+                                        _selectedTrades.add(trade);
+                                      } else {
+                                        _showSnack('Maximum 4 trade skills can be selected.');
+                                      }
+                                    }
+                                    _selectedTrade = _selectedTrades.first;
+                                    if (_experienceRoleController.text.isEmpty) {
+                                      _experienceRoleController.text = _selectedTrade;
+                                    }
+                                  });
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -649,6 +730,29 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     ),
   );
 }
+
+  Widget _buildCategoryPill(String key, String label) {
+    final isSelected = _selectedSkillCategoryKey == key;
+    return InkWell(
+      onTap: () => setState(() => _selectedSkillCategoryKey = key),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSubmitButton() {
     return BlocBuilder<ProfileCubit, LoadState>(

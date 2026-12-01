@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/construction_skills.dart';
 import '../../../core/models/models.dart';
 
 class _ExperienceItemControllers {
@@ -53,29 +54,24 @@ class EditProfileSheet extends StatefulWidget {
 class _EditProfileSheetState extends State<EditProfileSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _cityController;
-  late final TextEditingController _salaryController;
   late final TextEditingController _skillsController;
   late final TextEditingController _emailController;
   late final List<_ExperienceItemControllers> _experienceList;
 
-  static const List<String> _suggestedTrades = [
-    'Electrician',
-    'Plumber',
-    'Mason',
-    'Carpenter',
-    'Painter',
-    'Welder',
-    'Site Helper',
-  ];
+  String _selectedCategoryKey = ConstructionSkills.categories.first.key;
+
+  List<String> get _activeCategorySkills => ConstructionSkills.categories
+      .firstWhere(
+        (c) => c.key == _selectedCategoryKey,
+        orElse: () => ConstructionSkills.categories.first,
+      )
+      .skills;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.profile.name);
     _cityController = TextEditingController(text: widget.profile.city);
-    _salaryController = TextEditingController(
-      text: widget.profile.salaryExpectation.replaceAll(RegExp(r'[^0-9]'), ''),
-    );
     _skillsController = TextEditingController(
       text: widget.profile.skills.join(', '),
     );
@@ -91,7 +87,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
 
     if (_experienceList.isEmpty) {
       _experienceList.add(_ExperienceItemControllers(
-        title: widget.profile.skills.isNotEmpty ? widget.profile.skills.first : 'Mason',
+        title: widget.profile.skills.isNotEmpty ? widget.profile.skills.first : 'Site Engineer',
         company: 'XYZ Constructions',
         years: '1',
       ));
@@ -102,7 +98,6 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   void dispose() {
     _nameController.dispose();
     _cityController.dispose();
-    _salaryController.dispose();
     _skillsController.dispose();
     _emailController.dispose();
     for (final item in _experienceList) {
@@ -151,8 +146,6 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     }
 
     final city = _cityController.text.trim();
-    final rawSalary = _salaryController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
-    final salary = rawSalary.isNotEmpty ? rawSalary : '800';
     final email = _emailController.text.trim();
 
     if (email.isNotEmpty && !RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(email)) {
@@ -172,7 +165,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           final c = item.companyController.text.trim();
           final y = item.yearsController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
           return {
-            'title': t.isNotEmpty ? t : (skills.isNotEmpty ? skills.first : 'Mason'),
+            'title': t.isNotEmpty ? t : (skills.isNotEmpty ? skills.first : 'Site Engineer'),
             'company': c.isNotEmpty ? c : 'XYZ Constructions',
             'years': y.isNotEmpty ? y : '1',
           };
@@ -183,8 +176,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     final Map<String, dynamic> payload = {
       'name': name,
       'city': city,
-      'salaryExpectation': salary,
-      'skills': skills.isNotEmpty ? skills : ['Mason'],
+      'skills': skills.isNotEmpty ? skills : ['Site Engineer'],
       'experience': experience,
       'education': widget.profile.education,
     };
@@ -249,7 +241,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Update your profile options: city, salary, skills, email & experience',
+                'Update your profile options: city, skills, email & experience',
                 style: TextStyle(
                   fontSize: 14.5,
                   color: AppColors.textSecondary,
@@ -280,14 +272,45 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
               _buildInputLabel('Skills (replaces existing skills)'),
               _buildTextField(
                 controller: _skillsController,
-                hintText: 'e.g. Mason, Electrician, Plumber',
+                hintText: 'e.g. Site Engineer, JCB Operator, Dumper Driver',
                 prefixIcon: Icons.construction_outlined,
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ConstructionSkills.categories.map((cat) {
+                    final isSelected = _selectedCategoryKey == cat.key;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => setState(() => _selectedCategoryKey = cat.key),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            cat.shortLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                              color: isSelected ? Colors.white : const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: _suggestedTrades.map((trade) {
+                children: _activeCategorySkills.map((trade) {
                   return InkWell(
                     onTap: () => _addSuggestedSkill(trade),
                     borderRadius: BorderRadius.circular(14),
@@ -306,7 +329,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                           Text(
                             trade,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.peachText,
                             ),

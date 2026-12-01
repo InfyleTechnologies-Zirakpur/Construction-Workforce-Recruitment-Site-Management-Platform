@@ -175,7 +175,7 @@ class ApiErrorParser {
     if (lower.contains('invalid email') ||
         lower.contains('email format is invalid') ||
         lower.contains('must be a valid email')) {
-      return 'Invalid email address. Please enter a valid email (e.g. name@company.com).';
+      return 'Invalid email address. Please enter a valid email';
     }
     if (lower.contains('invalid phone') ||
         lower.contains('phone number is invalid') ||

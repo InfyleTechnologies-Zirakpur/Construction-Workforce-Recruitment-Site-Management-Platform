@@ -44,105 +44,101 @@ class DummyApiInterceptor extends Interceptor {
     'logoUrl': null,
   };
 
-  // In-memory Open Tenders
+  // In-memory Open Work Posts / Tenders from Companies for Subcontractor
   final List<Map<String, dynamic>> _tenders = [
     {
-      'id': 'tnd_001',
-      'title': 'Tower-B Structural Masonry & Blockwork',
-      'description': 'Supply of skilled mason gangs and helpers for 18 floors of AAC blockwork and internal plastering.',
+      'id': '7f3c2a10-5b6e-4c1d-9a2f-3d8e1b4c6a90',
+      'title': 'Tower B – Masonry and Plastering Work',
+      'description': 'Brickwork and plastering for floors 1 to 12 of Tower B.',
       'site': {
-        'name': 'Olympia Sapphire Highrise Site',
-        'city': 'Chennai',
-        'state': 'Tamil Nadu',
-        'address': null, // Hidden until awarded
-        'latitude': null,
-        'longitude': null,
+        'name': 'Prestige Tower B',
+        'city': 'Bengaluru',
+        'state': 'Karnataka',
+        'latitude': 12.9279,
+        'longitude': 77.6761,
       },
       'roles': [
-        {'trade': 'Mason', 'workersRequired': 30, 'wagePerDay': 950, 'minExperienceYears': 3},
-        {'trade': 'Mason Helper', 'workersRequired': 20, 'wagePerDay': 650, 'minExperienceYears': 1},
+        {
+          'trade': 'Mason',
+          'workersRequired': 20,
+          'wagePerDay': 850,
+          'minExperienceYears': 2,
+        },
+        {
+          'trade': 'Helper',
+          'workersRequired': 30,
+          'wagePerDay': 550,
+          'minExperienceYears': 0,
+        },
       ],
-      'budgetMin': 1800000,
-      'budgetMax': 2400000,
-      'startDate': '2026-12-15T00:00:00.000Z',
-      'endDate': '2027-04-15T00:00:00.000Z',
-      'durationDays': 120,
-      'applicationDeadline': '2026-12-05T18:00:00.000Z',
-      'requiredDocuments': ['GST Certificate', 'Safety Track Record', 'Past Project Completion Certificate'],
+      'budgetMin': 1500000,
+      'budgetMax': 2200000,
+      'startDate': '2026-12-15',
+      'endDate': '2027-03-15',
+      'durationDays': 90,
+      'applicationDeadline': '2026-12-10',
+      'requiredDocuments': ['GST', 'PAN', 'PastProjects'],
       'company': {
-        'id': 'comp_101',
-        'name': 'Olympia Infrastructure Ltd',
-        'logoUrl': null,
-        'isVerified': true,
+        'id': '52c1664b-dbd2-44c7-9952-e33f75ea96b8',
+        'name': 'Infyle Infra Tech Pvt Ltd',
+        'logoUrl': 'https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg',
+        'verified': true,
       },
       'applicationCount': 4,
       'hasApplied': false,
+      'saved': false,
       'status': 'open',
-      'createdAt': '2026-11-25T10:00:00.000Z',
+      'createdAt': '2026-11-30T10:00:00.000Z',
     },
     {
-      'id': 'tnd_002',
-      'title': 'Foundation & Podium Rebar Reinforcement',
-      'description': 'Execution of structural steel tying, fabrication, and cage installation for 2 basements and podium levels.',
+      'id': 'b21d8e47-9c03-4f5a-8e6b-1a7c2d9f4e35',
+      'title': 'Warehouse Block – Shuttering and Concrete Work',
+      'description': 'Shuttering, rebar tying and concrete pouring for a ground-plus-one warehouse structure.',
       'site': {
-        'name': 'Metro Grand Commercial Hub',
-        'city': 'Bengaluru',
-        'state': 'Karnataka',
-        'address': null,
+        'name': 'Infyle Logistics Park',
+        'city': 'Hyderabad',
+        'state': 'Telangana',
+        'latitude': 17.385,
+        'longitude': 78.4867,
       },
       'roles': [
-        {'trade': 'Steel Fixer', 'workersRequired': 25, 'wagePerDay': 1000, 'minExperienceYears': 4},
-        {'trade': 'Bar Bender', 'workersRequired': 15, 'wagePerDay': 900, 'minExperienceYears': 2},
+        {
+          'trade': 'Carpenter (Shuttering)',
+          'workersRequired': 12,
+          'wagePerDay': 900,
+          'minExperienceYears': 3,
+        },
+        {
+          'trade': 'Bar Bender',
+          'workersRequired': 8,
+          'wagePerDay': 800,
+          'minExperienceYears': 2,
+        },
+        {
+          'trade': 'Helper',
+          'workersRequired': 20,
+          'wagePerDay': 550,
+          'minExperienceYears': 0,
+        },
       ],
-      'budgetMin': 2200000,
-      'budgetMax': 3000000,
-      'startDate': '2026-12-20T00:00:00.000Z',
-      'endDate': '2027-03-30T00:00:00.000Z',
-      'durationDays': 100,
-      'applicationDeadline': '2026-12-10T18:00:00.000Z',
-      'requiredDocuments': ['GST Certificate', 'Contractor License'],
-      'company': {
-        'id': 'comp_102',
-        'name': 'Skyline Developers Corp',
-        'logoUrl': null,
-        'isVerified': true,
-      },
-      'applicationCount': 2,
-      'hasApplied': true,
-      'status': 'open',
-      'createdAt': '2026-11-26T12:00:00.000Z',
-    },
-    {
-      'id': 'tnd_003',
-      'title': 'Precast Wall Panel Installation & Finishing',
-      'description': 'Assembly and sealing of heavy precast concrete facade panels with crane operation rigging crew.',
-      'site': {
-        'name': 'Horizon Logistics Warehouse Phase-2',
-        'city': 'Coimbatore',
-        'state': 'Tamil Nadu',
-        'address': null,
-      },
-      'roles': [
-        {'trade': 'Rigger / Precast Erector', 'workersRequired': 15, 'wagePerDay': 1100, 'minExperienceYears': 5},
-        {'trade': 'Welder', 'workersRequired': 10, 'wagePerDay': 950, 'minExperienceYears': 3},
-      ],
-      'budgetMin': 1500000,
-      'budgetMax': 2000000,
-      'startDate': '2027-01-05T00:00:00.000Z',
-      'endDate': '2027-03-15T00:00:00.000Z',
+      'budgetMin': 900000,
+      'budgetMax': 1300000,
+      'startDate': '2026-12-20',
+      'endDate': '2027-02-28',
       'durationDays': 70,
-      'applicationDeadline': '2026-12-25T18:00:00.000Z',
-      'requiredDocuments': ['Rigger Safety Certification', 'Contractor License'],
+      'applicationDeadline': '2026-12-12',
+      'requiredDocuments': ['GST', 'PAN'],
       'company': {
-        'id': 'comp_103',
-        'name': 'Apex Industrial Parks',
-        'logoUrl': null,
-        'isVerified': true,
+        'id': '52c1664b-dbd2-44c7-9952-e33f75ea96b8',
+        'name': 'Infyle Infra Tech Pvt Ltd',
+        'logoUrl': 'https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg',
+        'verified': true,
       },
-      'applicationCount': 1,
-      'hasApplied': false,
+      'applicationCount': 9,
+      'hasApplied': true,
+      'saved': false,
       'status': 'open',
-      'createdAt': '2026-11-27T08:00:00.000Z',
+      'createdAt': '2026-11-28T08:30:00.000Z',
     },
   ];
 
@@ -340,6 +336,37 @@ class DummyApiInterceptor extends Interceptor {
     },
   ];
 
+  // In-memory Community & Industry Feed Posts
+  final List<Map<String, dynamic>> _feedPosts = [
+    {
+      'id': 'post_demo_001',
+      'title': 'Site Progress Update – Prestige Tech Park Tower B',
+      'description': 'Successfully completed the foundation concrete pour for Tower B ahead of schedule! Looking for specialized subcontractors for upcoming MEP & finishing work packages. Connect with our site engineering team today. 🏗️✨',
+      'content': 'Successfully completed the foundation concrete pour for Tower B ahead of schedule! Looking for specialized subcontractors for upcoming MEP & finishing work packages. Connect with our site engineering team today. 🏗️✨',
+      'location': 'Bengaluru, Karnataka',
+      'tags': ['TowerB', 'Concrete', 'SiteProgress'],
+      'author': {
+        'id': '52c1664b-dbd2-44c7-9952-e33f75ea96b8',
+        'name': 'Infyle Infra Tech Pvt Ltd',
+        'fullName': 'Infyle Infra Tech Pvt Ltd',
+        'role': 'Developer / General Contractor',
+        'avatarUrl': 'https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg',
+      },
+      'authorName': 'Infyle Infra Tech Pvt Ltd',
+      'authorRole': 'General Contractor',
+      'authorAvatarUrl': 'https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg',
+      'likesCount': 28,
+      'commentsCount': 6,
+      'sharesCount': 4,
+      'isLiked': false,
+      'isMyPost': false,
+      'photos': [
+        'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80',
+      ],
+      'createdAt': '2026-11-30T10:15:00.000Z',
+    },
+  ];
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     // If bypass is disabled, forward to real network API
@@ -452,30 +479,46 @@ class DummyApiInterceptor extends Interceptor {
     // 3. TENDERS & BIDDING ENDPOINTS
     // ───────────────────────────────────────────────────────────
 
-    } else if (path == '/tenders' && method == 'GET') {
-      data = {'items': _tenders, 'total': _tenders.length};
-    } else if (path.startsWith('/tenders/') && path.endsWith('/applications') && method == 'POST') {
-      final tenderId = path.split('/')[2];
+    } else if ((path == '/tenders' || path == '/work-posts' || path == '/subcontractor/work-posts') && method == 'GET') {
+      data = {
+        'data': _tenders,
+        'items': _tenders,
+        'page': 1,
+        'limit': 20,
+        'total': _tenders.length,
+      };
+    } else if ((path.startsWith('/tenders/') && path.endsWith('/applications') ||
+            path.startsWith('/work-posts/') && path.endsWith('/apply')) &&
+        method == 'POST') {
+      final segments = path.split('/');
+      final tenderId = segments[2];
       final reqBody = options.data is Map ? Map<String, dynamic>.from(options.data as Map) : <String, dynamic>{};
+      final target = _tenders.firstWhere((t) => t['id'] == tenderId, orElse: () => _tenders.first);
       final newApp = {
         'id': 'app_tnd_${DateTime.now().millisecondsSinceEpoch}',
         'tenderId': tenderId,
-        'tenderTitle': _tenders.firstWhere((t) => t['id'] == tenderId, orElse: () => {'title': 'Tender'})['title'],
-        'companyName': 'Client Developer',
-        'city': 'Chennai',
-        'quotedAmount': reqBody['quotedAmount'] ?? 2000000,
-        'proposedDurationDays': reqBody['proposedDurationDays'] ?? 90,
-        'workersAvailable': reqBody['workersAvailable'] ?? 30,
-        'status': 'pending',
+        'workId': tenderId,
+        'tenderTitle': target['title'],
+        'companyName': target['company']?['name'] ?? 'Infyle Infra Tech Pvt Ltd',
+        'city': target['site']?['city'] ?? 'Bengaluru',
+        'quotedAmount': reqBody['quotedAmount'] ?? target['budgetMin'] ?? 1500000,
+        'proposedDurationDays': reqBody['proposedDurationDays'] ?? target['durationDays'] ?? 90,
+        'workersAvailable': reqBody['workersAvailable'] ?? reqBody['teamStrength'] ?? '30 workers',
+        'previousWork': reqBody['previousWork'] ?? reqBody['pastProjects'] ?? '',
+        'expertise': reqBody['expertise'] ?? [],
+        'status': 'applied',
         'submittedAt': DateTime.now().toIso8601String(),
         ...reqBody,
       };
       _tenderApplications.insert(0, newApp);
-      // Mark as applied in local tender feed
+      // Mark as applied in local tender feed and increment count
       for (final t in _tenders) {
-        if (t['id'] == tenderId) t['hasApplied'] = true;
+        if (t['id'] == tenderId) {
+          t['hasApplied'] = true;
+          t['applicationCount'] = ((t['applicationCount'] as num? ?? 0) + 1).toInt();
+        }
       }
-      data = newApp;
+      data = {'success': true, 'data': newApp, 'message': 'Proposal submitted successfully'};
     } else if (path == '/tenders/applications/mine' && method == 'GET') {
       data = _tenderApplications;
     } else if (path == '/tenders/awarded/mine' && method == 'GET') {
@@ -555,7 +598,50 @@ class DummyApiInterceptor extends Interceptor {
       data = {'isRead': true};
 
     // ───────────────────────────────────────────────────────────
-    // 6. DOCUMENTS & FILE UPLOADS
+    // 6. COMMUNITY & INDUSTRY POSTS (FEED)
+    // ───────────────────────────────────────────────────────────
+
+    } else if (path == '/posts' && method == 'GET') {
+      data = {
+        'items': _feedPosts,
+        'data': {
+          'items': _feedPosts,
+          'total': _feedPosts.length,
+          'totalPages': 1,
+        },
+        'total': _feedPosts.length,
+      };
+    } else if (path == '/posts' && method == 'POST') {
+      final body = options.data is Map ? Map<String, dynamic>.from(options.data as Map) : <String, dynamic>{};
+      final newPost = {
+        'id': 'post_${DateTime.now().millisecondsSinceEpoch}',
+        'title': body['title'] ?? 'Site Update',
+        'description': body['description'] ?? body['content'] ?? '',
+        'content': body['description'] ?? body['content'] ?? '',
+        'location': body['location'] ?? 'Bengaluru, Karnataka',
+        'tags': body['tags'] ?? ['SiteUpdate'],
+        'authorName': _subcontractorProfile['companyName'],
+        'authorRole': 'Subcontractor',
+        'likesCount': 0,
+        'commentsCount': 0,
+        'sharesCount': 0,
+        'isLiked': false,
+        'isMyPost': true,
+        'photos': body['photos'] ?? [],
+        'createdAt': DateTime.now().toIso8601String(),
+        ...body,
+      };
+      _feedPosts.insert(0, newPost);
+      data = {'data': newPost, 'items': [newPost], ...newPost};
+    } else if (path.startsWith('/posts/') && path.endsWith('/like') && method == 'POST') {
+      data = {'success': true, 'liked': true};
+    } else if (path.startsWith('/posts/') && path.endsWith('/comments') && method == 'GET') {
+      data = {'items': [], 'total': 0};
+    } else if (path.startsWith('/posts/') && path.endsWith('/comments') && method == 'POST') {
+      data = {'success': true, 'id': 'cmt_${DateTime.now().millisecondsSinceEpoch}'};
+
+    // ───────────────────────────────────────────────────────────
+    // 7. DOCUMENTS & FILE UPLOADS
     // ───────────────────────────────────────────────────────────
 
     } else if ((path == '/documents/upload' || path == '/documents') && method == 'POST') {

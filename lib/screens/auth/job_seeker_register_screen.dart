@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/construction_skills.dart';
 import '../../core/utils/responsive.dart';
 import '../../features/bloc/worker_blocs.dart';
 import 'company_login_screen.dart';
@@ -23,60 +24,15 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
   final _lastNameController = TextEditingController();
   final _contactController = TextEditingController();
 
-  List<String> _selectedSkills = ['Electrician'];
+  List<String> _selectedSkills = ['Site Engineer'];
   bool _isLoading = false;
   String? _firstNameError;
   String? _lastNameError;
   String? _contactError;
   String? _skillsError;
 
-  static const List<Map<String, dynamic>> _tradeOptions = [
-    {
-      'name': 'Electrician',
-      'specialty': 'Wiring, Panels, Fitting',
-      'icon': Icons.bolt_rounded,
-    },
-    {
-      'name': 'Plumber',
-      'specialty': 'Piping, Sanitary, Drainage',
-      'icon': Icons.plumbing_rounded,
-    },
-    {
-      'name': 'Mason (Mistri)',
-      'specialty': 'Brickwork, Plaster, Concrete',
-      'icon': Icons.foundation_rounded,
-    },
-    {
-      'name': 'Carpenter',
-      'specialty': 'Woodwork, Shuttering, Doors',
-      'icon': Icons.carpenter_rounded,
-    },
-    {
-      'name': 'Painter',
-      'specialty': 'Wall Putty, Primer, Polish',
-      'icon': Icons.format_paint_rounded,
-    },
-    {
-      'name': 'Welder',
-      'specialty': 'Arc Welding, Fabrication, Steel',
-      'icon': Icons.hardware_rounded,
-    },
-    {
-      'name': 'Bar Bender',
-      'specialty': 'TMT Bending, Rebar, Mesh',
-      'icon': Icons.architecture_rounded,
-    },
-    {
-      'name': 'Site Helper',
-      'specialty': 'Material Handling, Site Assistance',
-      'icon': Icons.handyman_rounded,
-    },
-    {
-      'name': 'Supervisor',
-      'specialty': 'Site Execution, Quality, Crew Lead',
-      'icon': Icons.engineering_rounded,
-    },
-  ];
+  List<Map<String, dynamic>> get _tradeOptions =>
+      ConstructionSkills.buildOptionMaps(ConstructionSkills.allSkills);
 
   @override
   void dispose() {
@@ -186,6 +142,8 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
 
   void _openSkillPicker() {
     List<String> tempSelected = List<String>.from(_selectedSkills);
+    String activeCategoryKey = 'all';
+    String searchQuery = '';
 
     showModalBottomSheet(
       context: context,
@@ -197,9 +155,32 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            final cats = ConstructionSkills.categories;
+            final pool = activeCategoryKey == 'all'
+                ? _tradeOptions
+                : ConstructionSkills.buildOptionMaps(
+                    cats
+                        .where((c) => c.key == activeCategoryKey)
+                        .expand((c) => c.skills)
+                        .toList(),
+                  );
+            final q = searchQuery.trim().toLowerCase();
+            final filteredOptions = q.isEmpty
+                ? pool
+                : pool
+                    .where((item) =>
+                        (item['name'] as String).toLowerCase().contains(q) ||
+                        (item['specialty'] as String).toLowerCase().contains(q))
+                    .toList();
+
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  20 + MediaQuery.viewInsetsOf(ctx).bottom,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +225,7 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Select up to 4 trades you specialize in',
+                                'Select up to 4 roles or equipment skills',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: Color(0xFF64748B),
@@ -279,20 +260,72 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    TextField(
+                      onChanged: (v) => setModalState(() => searchQuery = v),
+                      decoration: InputDecoration(
+                        hintText: 'Search Site Engineer, JCB, Dumper Driver...',
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _pickerCategoryChip(
+                            label: 'All',
+                            isSelected: activeCategoryKey == 'all',
+                            onTap: () => setModalState(() => activeCategoryKey = 'all'),
+                          ),
+                          for (final cat in cats) ...[
+                            const SizedBox(width: 6),
+                            _pickerCategoryChip(
+                              label: cat.shortLabel,
+                              isSelected: activeCategoryKey == cat.key,
+                              onTap: () => setModalState(() => activeCategoryKey = cat.key),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     const Divider(height: 1, color: Color(0xFFE2E8F0)),
                     const SizedBox(height: 12),
                     ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(ctx).size.height * 0.48,
+                        maxHeight: MediaQuery.of(ctx).size.height * 0.42,
                       ),
-                      child: ListView.separated(
+                      child: filteredOptions.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Text(
+                                  'No matching skills found',
+                                  style: TextStyle(color: Color(0xFF64748B)),
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
                         shrinkWrap: true,
                         physics: const BouncingScrollPhysics(),
-                        itemCount: _tradeOptions.length,
+                        itemCount: filteredOptions.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (ctx, index) {
-                          final item = _tradeOptions[index];
+                          final item = filteredOptions[index];
                           final name = item['name'] as String;
                           final specialty = item['specialty'] as String;
                           final icon = item['icon'] as IconData;
@@ -448,6 +481,32 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
           },
         );
       },
+    );
+  }
+
+  Widget _pickerCategoryChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+      ),
     );
   }
 

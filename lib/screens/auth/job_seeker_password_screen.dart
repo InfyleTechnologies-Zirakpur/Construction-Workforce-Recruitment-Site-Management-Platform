@@ -151,7 +151,6 @@ class _JobSeekerPasswordScreenState extends State<JobSeekerPasswordScreen> {
         try {
           await context.read<ProfileCubit>().update({
             'city': 'Delhi',
-            'salaryExpectation': '800',
             'skills': effectiveSkills,
             if (widget.phoneNumber.contains('@')) 'email': widget.phoneNumber.trim(),
             'experience': effectiveSkills.map((s) => {

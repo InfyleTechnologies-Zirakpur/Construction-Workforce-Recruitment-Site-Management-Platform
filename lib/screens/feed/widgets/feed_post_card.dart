@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
@@ -37,6 +38,22 @@ class _FeedPostCardState extends State<FeedPostCard> {
   bool _isExpanded = false;
   late final TapGestureRecognizer _toggleRecognizer;
 
+  String _getInitials(String authorName, bool isCompanyFlow) {
+    if (authorName.length >= 3 && authorName.contains(' ')) {
+      return authorName
+          .split(' ')
+          .take(2)
+          .map((e) => e.isNotEmpty ? e[0] : '')
+          .join('')
+          .toUpperCase();
+    } else if (authorName.isNotEmpty) {
+      return authorName
+          .substring(0, authorName.length.clamp(1, 3))
+          .toUpperCase();
+    }
+    return isCompanyFlow ? 'C' : 'U';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,19 +74,24 @@ class _FeedPostCardState extends State<FeedPostCard> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
-    final isAuthorCompany = post.authorRole.toLowerCase().contains('company') ||
-        post.authorRole.toLowerCase().contains('employer') ||
-        post.authorRole.toLowerCase().contains('contractor');
-    final isCompanyFlow = widget.isCompany == true ||
-        Theme.of(context).primaryColor.toARGB32() == AppColors.companyPrimary.toARGB32();
-    final themePrimary = isCompanyFlow ? AppColors.companyPrimary : AppColors.primary;
-    final avatarBg = isCompanyFlow ? AppColors.companyPrimary : AppColors.primary;
+    final isCompanyFlow =
+        widget.isCompany == true ||
+        Theme.of(context).primaryColor.toARGB32() ==
+            AppColors.companyPrimary.toARGB32();
+    final themePrimary = isCompanyFlow
+        ? AppColors.companyPrimary
+        : AppColors.primary;
+    final avatarBg = isCompanyFlow
+        ? AppColors.companyPrimary
+        : AppColors.primary;
     final avatarTextColor = isCompanyFlow ? AppColors.dark : Colors.white;
 
-    final hasRole = post.taggedTitle != null &&
+    final hasRole =
+        post.taggedTitle != null &&
         post.taggedTitle!.trim().isNotEmpty &&
         post.taggedTitle!.trim().toLowerCase() != 'site report';
-    final hasLocation = post.location != null && post.location!.trim().isNotEmpty;
+    final hasLocation =
+        post.location != null && post.location!.trim().isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -96,37 +118,54 @@ class _FeedPostCardState extends State<FeedPostCard> {
                   borderRadius: BorderRadius.circular(12),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: avatarBg,
-                        backgroundImage: (post.authorAvatarUrl != null &&
-                                post.authorAvatarUrl!.trim().isNotEmpty &&
-                                post.authorAvatarUrl != 'null' &&
-                                post.authorAvatarUrl != 'undefined')
-                            ? NetworkImage(post.authorAvatarUrl!.trim())
-                            : null,
-                        child: (post.authorAvatarUrl != null &&
-                                post.authorAvatarUrl!.trim().isNotEmpty &&
-                                post.authorAvatarUrl != 'null' &&
-                                post.authorAvatarUrl != 'undefined')
-                            ? null
-                            : Text(
-                                post.authorName.length >= 3 && post.authorName.contains(' ')
-                                    ? post.authorName
-                                          .split(' ')
-                                          .take(2)
-                                          .map((e) => e.isNotEmpty ? e[0] : '')
-                                          .join('')
-                                          .toUpperCase()
-                                    : (post.authorName.isNotEmpty
-                                          ? post.authorName.substring(0, post.authorName.length.clamp(1, 3)).toUpperCase()
-                                          : (isCompanyFlow ? 'C' : 'U')),
-                                style: TextStyle(
-                                  color: avatarTextColor,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
+                      ClipOval(
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          color: avatarBg,
+                          child:
+                              (post.authorAvatarUrl != null &&
+                                  post.authorAvatarUrl!.trim().isNotEmpty &&
+                                  post.authorAvatarUrl != 'null' &&
+                                  post.authorAvatarUrl != 'undefined')
+                              ? Image.network(
+                                  post.authorAvatarUrl!.trim(),
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
+                                  headers: const {
+                                    'User-Agent':
+                                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                                  },
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Center(
+                                        child: Text(
+                                          _getInitials(
+                                            post.authorName,
+                                            isCompanyFlow,
+                                          ),
+                                          style: TextStyle(
+                                            color: avatarTextColor,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                      ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    _getInitials(
+                                      post.authorName,
+                                      isCompanyFlow,
+                                    ),
+                                    style: TextStyle(
+                                      color: avatarTextColor,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -160,22 +199,22 @@ class _FeedPostCardState extends State<FeedPostCard> {
               ),
               InkWell(
                 onTap: () => FeedPostOptionsSheet.show(
-                    context,
-                    post: post,
-                    onEdit: widget.onEditTap,
-                    onDelete: widget.onDeleteTap,
-                    onShare: widget.onShareTap,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.more_vert,
-                      color: Color(0xFF6B7280),
-                      size: 20,
-                    ),
+                  context,
+                  post: post,
+                  onEdit: widget.onEditTap,
+                  onDelete: widget.onDeleteTap,
+                  onShare: widget.onShareTap,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(
+                    Icons.more_vert,
+                    color: Color(0xFF6B7280),
+                    size: 20,
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -187,10 +226,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 color: AppColors.dark,
               );
 
-              final textSpan = TextSpan(
-                text: post.content,
-                style: textStyle,
-              );
+              final textSpan = TextSpan(text: post.content, style: textStyle);
 
               final textPainter = TextPainter(
                 text: textSpan,
@@ -198,14 +234,12 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 maxLines: 5,
               )..layout(maxWidth: constraints.maxWidth);
 
-              final bool isLong = textPainter.didExceedMaxLines ||
+              final bool isLong =
+                  textPainter.didExceedMaxLines ||
                   post.content.split('\n').length > 5;
 
               if (!isLong) {
-                return Text(
-                  post.content,
-                  style: textStyle,
-                );
+                return Text(post.content, style: textStyle);
               }
 
               if (_isExpanded) {
@@ -244,7 +278,9 @@ class _FeedPostCardState extends State<FeedPostCard> {
 
               while (low <= high) {
                 final mid = (low + high) ~/ 2;
-                final cleanSub = post.content.substring(0, mid).replaceAll(RegExp(r'\n+$'), '');
+                final cleanSub = post.content
+                    .substring(0, mid)
+                    .replaceAll(RegExp(r'\n+$'), '');
 
                 final testSpan = TextSpan(
                   style: textStyle,
@@ -267,7 +303,9 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 }
               }
 
-              String finalSub = post.content.substring(0, cutIndex).replaceAll(RegExp(r'\n+$'), '');
+              String finalSub = post.content
+                  .substring(0, cutIndex)
+                  .replaceAll(RegExp(r'\n+$'), '');
               if (cutIndex < post.content.length) {
                 final lastSpace = finalSub.lastIndexOf(' ');
                 final lastNewline = finalSub.lastIndexOf('\n');
@@ -352,77 +390,115 @@ class _FeedPostCardState extends State<FeedPostCard> {
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          Text(
-            '${post.likesCount} ${post.likesCount == 1 ? 'like' : 'likes'}   '
-            '${post.commentsCount} ${post.commentsCount == 1 ? 'comment' : 'comments'}   '
-            '${post.sharesCount} ${post.sharesCount == 1 ? 'share' : 'shares'}',
-            style: const TextStyle(
-              fontSize: 14.5,
-              color: Color(0xFF6B7280),
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 6),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
+              // Like (Heart HugeIcon without "Like" text)
               InkWell(
                 onTap: widget.onLikeToggle,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        post.isLiked ? Icons.thumb_up_rounded : Icons.thumb_up_alt_outlined,
-                        size: 19,
-                        color: post.isLiked ? themePrimary : AppColors.dark,
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedFavourite,
+                        color: post.isLiked
+                            ? const Color(0xFFEF4444)
+                            : AppColors.dark,
+                        size: 22.0,
+                        strokeWidth: post.isLiked ? 2.4 : 1.8,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Like',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: post.isLiked ? FontWeight.bold : FontWeight.w600,
-                          color: post.isLiked ? themePrimary : AppColors.dark,
+                      if (post.likesCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${post.likesCount}',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: post.isLiked
+                                ? const Color(0xFFEF4444)
+                                : AppColors.dark,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
               ),
+
+              // Comment (Round Chat HugeIcon without "Comment" word)
               InkWell(
                 onTap: widget.onCommentTap,
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.chat_bubble_outline_rounded, size: 19, color: AppColors.dark),
-                      SizedBox(width: 6),
-                      Text(
-                        'Comment',
-                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: AppColors.dark),
+                      const HugeIcon(
+                        icon: HugeIcons.strokeRoundedBubbleChat,
+                        color: AppColors.dark,
+                        size: 22.0,
+                        strokeWidth: 1.8,
                       ),
+                      if (post.commentsCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${post.commentsCount}',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dark,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
+
+              // Pushes Share to the right end
+              const Spacer(),
+
+              // Share (Round Share HugeIcon without "Share" word)
               InkWell(
                 onTap: widget.onShareTap,
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.share_outlined, size: 19, color: AppColors.dark),
-                      SizedBox(width: 6),
-                      Text(
-                        'Share',
-                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: AppColors.dark),
+                      const HugeIcon(
+                        icon: HugeIcons.strokeRoundedShare01,
+                        color: AppColors.dark,
+                        size: 22.0,
+                        strokeWidth: 1.8,
                       ),
+                      if (post.sharesCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '${post.sharesCount}',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dark,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

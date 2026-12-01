@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/construction_skills.dart';
 import '../../core/models/models.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
@@ -36,14 +37,9 @@ class _HomePageState extends State<HomePage> {
 
   String? _selectedTrade;
 
-  static const List<String> _tradeList = [
+  static final List<String> _tradeList = [
     'All',
-    'Electrician',
-    'Plumber',
-    'Mason',
-    'Carpenter',
-    'Painter',
-    'Welder',
+    ...ConstructionSkills.allSkills,
     'Laborer',
   ];
 
@@ -63,13 +59,24 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  String _tradeKey(String trade) => trade.toLowerCase().split(' ').first;
-
   bool _matchesTrade(Job job, String trade) {
-    final key = _tradeKey(trade);
-    return job.title.toLowerCase().contains(key) ||
-        job.skills.any((s) => s.toLowerCase().contains(key)) ||
-        job.description.toLowerCase().contains(key);
+    final lowerTrade = trade.toLowerCase();
+    final cleanPhrase = lowerTrade.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+    final tokens = cleanPhrase
+        .split(RegExp(r'[\s/]+'))
+        .where((t) => t.length > 2 && t != 'and' && t != 'operator' && t != 'driver')
+        .toList();
+
+    bool matchesText(String text) {
+      final t = text.toLowerCase();
+      if (t.contains(lowerTrade) || t.contains(cleanPhrase)) return true;
+      if (tokens.isNotEmpty && tokens.every((tok) => t.contains(tok))) return true;
+      return false;
+    }
+
+    return matchesText(job.title) ||
+        job.skills.any(matchesText) ||
+        matchesText(job.description);
   }
 
 

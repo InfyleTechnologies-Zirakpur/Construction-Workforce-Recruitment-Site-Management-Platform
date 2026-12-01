@@ -3,19 +3,26 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 
 class CompleteProfileStatsBar extends StatelessWidget {
-  final String wage;
+  final String city;
   final String selectedTrade;
+  final int selectedCount;
   final int uploadedDocsCount;
 
   const CompleteProfileStatsBar({
     super.key,
-    required this.wage,
+    required this.city,
     required this.selectedTrade,
+    this.selectedCount = 1,
     required this.uploadedDocsCount,
   });
 
   @override
   Widget build(BuildContext context) {
+    final locationLabel = city.trim().isEmpty ? 'Not Set' : city.trim();
+    final tradeLabel = selectedCount > 1
+        ? '$selectedTrade +${selectedCount - 1}'
+        : selectedTrade;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -32,9 +39,9 @@ class CompleteProfileStatsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _buildStatColumn('Expected Wage', wage, Icons.payments_outlined),
+          _buildStatColumn('Location', locationLabel, Icons.location_on_outlined),
           _buildDivider(),
-          _buildStatColumn('Selected Trade', selectedTrade, Icons.construction_outlined),
+          _buildStatColumn('Trade Skills', tradeLabel, Icons.construction_outlined),
           _buildDivider(),
           _buildStatColumn('Verification', '$uploadedDocsCount/2 Uploaded', Icons.verified_user_outlined),
         ],
@@ -51,7 +58,7 @@ class CompleteProfileStatsBar extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 15.5,
               fontWeight: FontWeight.w800,
               color: AppColors.dark,
             ),

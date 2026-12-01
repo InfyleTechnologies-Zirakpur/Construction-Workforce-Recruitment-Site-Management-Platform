@@ -7,7 +7,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
-import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
 import '../auth/login_screen.dart';
@@ -18,8 +17,9 @@ import 'widgets/company_analytics_view.dart';
 import 'widgets/company_app_bar.dart';
 import 'widgets/company_applications_view.dart';
 import 'widgets/company_chats_view.dart';
+import 'widgets/company_home_skeleton.dart';
 import 'widgets/company_post_job_sheet.dart';
-import 'widgets/company_site_jobs_view.dart';
+import 'widgets/company_work_view.dart';
 
 class CompanyHomeScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -236,7 +236,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     try {
       await _repo.updateApplicationStatus(appId, status: status, remark: note);
 
-   
       final targetApp = app ??
           _applications.firstWhere(
             (a) => (a['id'] ?? a['_id'])?.toString() == appId,
@@ -288,7 +287,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
               await _repo.sendMessage(convId, chatText);
             }
           } else {
-            // Attempt to dispatch to conversation ID = appId in case backend matches conversation to application
             try {
               await _repo.sendMessage(appId, chatText);
             } catch (_) {}
@@ -436,7 +434,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                   'assets/company_bg.jpg',
                   fit: BoxFit.cover,
                   alignment: Alignment.centerRight,
-                  errorBuilder: (_, __, ___) => const SizedBox(),
+                  errorBuilder: (_, _, _) => const SizedBox(),
                 ),
               ),
               Positioned.fill(
@@ -549,26 +547,30 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       data: AppTheme.companyTheme(context),
       child: Scaffold(
       backgroundColor: AppColors.background,
-      appBar: CompanyAppBar(
-        logoUrl: _myProfile?['logoUrl']?.toString() ??
-            _myProfile?['avatarUrl']?.toString() ??
-            _myProfile?['logo']?.toString() ??
-            _myProfile?['avatar']?.toString() ??
-            _myProfile?['profileImage']?.toString() ??
-            _myProfile?['imageUrl']?.toString() ??
-            _myProfile?['image']?.toString() ??
-            (_myProfile?['user'] is Map
-                ? (_myProfile!['user']['avatarUrl'] ?? _myProfile!['user']['avatar'])?.toString()
-                : null),
-        companyName: _myProfile?['name']?.toString() ??
-            _myProfile?['companyName']?.toString() ??
-            _myProfile?['businessName']?.toString(),
-        onProfileTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const CompanyProfileScreen()),
-        ).then((_) => _loadCompanyData()),
-      ),
-      bottomNavigationBar: Container(
+      appBar: _tabIndex == 0
+          ? null
+          : CompanyAppBar(
+              logoUrl: _myProfile?['logoUrl']?.toString() ??
+                  _myProfile?['avatarUrl']?.toString() ??
+                  _myProfile?['logo']?.toString() ??
+                  _myProfile?['avatar']?.toString() ??
+                  _myProfile?['profileImage']?.toString() ??
+                  _myProfile?['imageUrl']?.toString() ??
+                  _myProfile?['image']?.toString() ??
+                  (_myProfile?['user'] is Map
+                      ? (_myProfile!['user']['avatarUrl'] ?? _myProfile!['user']['avatar'])?.toString()
+                      : null),
+              companyName: _myProfile?['name']?.toString() ??
+                  _myProfile?['companyName']?.toString() ??
+                  _myProfile?['businessName']?.toString(),
+              onProfileTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CompanyProfileScreen()),
+              ).then((_) => _loadCompanyData()),
+            ),
+      bottomNavigationBar: _isLoading
+          ? const CompanyBottomNavSkeleton()
+          : Container(
         decoration: const BoxDecoration(
           color: Colors.white,
           border: Border(
@@ -605,28 +607,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                   strokeWidth: 2.5,
                 ),
               ),
-              label: 'Feed',
-            ),
-            BottomNavigationBarItem(
-              icon: Padding(
-                padding: EdgeInsets.only(bottom: 3),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedUserGroup,
-                  color: Color(0xFF6B7280),
-                  size: 22.0,
-                  strokeWidth: 1.8,
-                ),
-              ),
-              activeIcon: Padding(
-                padding: EdgeInsets.only(bottom: 3),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedUserMultiple,
-                  color: AppColors.companyPrimary,
-                  size: 22.0,
-                  strokeWidth: 2.5,
-                ),
-              ),
-              label: 'Applications',
+              label: 'Home',
             ),
             BottomNavigationBarItem(
               icon: Padding(
@@ -647,13 +628,34 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                   strokeWidth: 2.5,
                 ),
               ),
-              label: 'Site Jobs',
+              label: 'Work',
             ),
             BottomNavigationBarItem(
               icon: Padding(
                 padding: EdgeInsets.only(bottom: 3),
                 child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedAnalytics01,
+                  icon: HugeIcons.strokeRoundedUserGroup,
+                  color: Color(0xFF6B7280),
+                  size: 22.0,
+                  strokeWidth: 1.8,
+                ),
+              ),
+              activeIcon: Padding(
+                padding: EdgeInsets.only(bottom: 3),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedUserMultiple,
+                  color: AppColors.companyPrimary,
+                  size: 22.0,
+                  strokeWidth: 2.5,
+                ),
+              ),
+              label: 'Hiring',
+            ),
+            BottomNavigationBarItem(
+              icon: Padding(
+                padding: EdgeInsets.only(bottom: 3),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedChartHistogram,
                   color: Color(0xFF6B7280),
                   size: 22.0,
                   strokeWidth: 1.8,
@@ -668,7 +670,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                   strokeWidth: 2.5,
                 ),
               ),
-              label: 'Analytics',
+              label: 'Manager',
             ),
             BottomNavigationBarItem(
               icon: Padding(
@@ -689,12 +691,12 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                   strokeWidth: 2.5,
                 ),
               ),
-              label: 'Chats',
+              label: 'Chat',
             ),
           ],
         ),
       ),
-      floatingActionButton: (_tabIndex == 1 || _tabIndex == 2)
+      floatingActionButton: (_tabIndex == 2)
           ? FloatingActionButton(
               onPressed: () => CompanyPostJobSheet.show(
                 context,
@@ -707,15 +709,29 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
             )
           : null,
       body: SafeArea(
+        top: _tabIndex != 0,
         child: _isLoading
-            ? const Padding(
-                padding: EdgeInsets.all(20),
-                child: SmartSkeleton.list(itemCount: 4),
-              )
+            ? CompanyTabLoadingSkeleton(tabIndex: _tabIndex)
             : IndexedStack(
                 index: _tabIndex,
                 children: [
                   const FeedScreen(isCompany: true),
+                  RefreshIndicator(
+                    color: AppColors.companyPrimary,
+                    onRefresh: _loadCompanyData,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (!_isCompanyVerified) ...[
+                          _companyHeader(textTheme),
+                          const SizedBox(height: 16),
+                        ],
+                        CompanyWorkView(
+                          onRefresh: _loadCompanyData,
+                        ),
+                      ],
+                    ),
+                  ),
                   RefreshIndicator(
                     color: AppColors.companyPrimary,
                     onRefresh: _loadCompanyData,
@@ -751,45 +767,24 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                           _companyHeader(textTheme),
                           const SizedBox(height: 16),
                         ],
-                        CompanySiteJobsView(
-                          companyJobs: _companyJobs,
-                          applications: _applications,
-                          onNewJob: () => CompanyPostJobSheet.show(
-                            context,
-                            myProfile: _myProfile,
-                            onJobPosted: _loadCompanyData,
-                          ),
-                          onPublishJob: _publishJob,
-                          onCloseJob: _closeJob,
-                          onUpdateStatus: _updateAppStatus,
-                          onViewApplicants: () => setState(() => _tabIndex = 1),
-                        ),
-                      ],
-                    ),
-                  ),
-                  RefreshIndicator(
-                    color: AppColors.companyPrimary,
-                    onRefresh: _loadCompanyData,
-                    child: ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        if (!_isCompanyVerified) ...[
-                          _companyHeader(textTheme),
-                          const SizedBox(height: 16),
-                        ],
                         CompanyAnalyticsView(
                           reportsData: _reportsData,
                           jobsCount: _companyJobs.length,
                           applicationsCount: _applications.length,
                           companyJobs: _companyJobs,
                           applications: _applications,
-                          onNavigateToJobs: () => setState(() => _tabIndex = 2),
+                          onNavigateToJobs: () => setState(() => _tabIndex = 1),
                           onNavigateToApplications: (status) {
                             setState(() {
                               _appStatusFilter = status;
-                              _tabIndex = 1;
+                              _tabIndex = 2;
                             });
                           },
+                          onPostJob: () => CompanyPostJobSheet.show(
+                            context,
+                            myProfile: _myProfile,
+                            onJobPosted: _loadCompanyData,
+                          ),
                         ),
                       ],
                     ),

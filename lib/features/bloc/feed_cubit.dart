@@ -6,15 +6,37 @@ import '../repositories/worker_repository.dart';
 import 'worker_blocs.dart';
 
 class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
+  static final List<FeedPost> defaultFeedPosts = [
+    FeedPost(
+      id: 'post_demo_001',
+      authorName: 'Infyle Infra Tech Pvt Ltd',
+      authorRole: 'General Contractor',
+      authorAvatarUrl: 'https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg',
+      content: 'Successfully completed the foundation concrete pour for Tower B ahead of schedule! Looking for specialized subcontractors for upcoming MEP & finishing work packages. Connect with our site engineering team today. 🏗️✨',
+      location: 'Prestige Tech Park, Bengaluru',
+      taggedTitle: 'Site Progress Update',
+      createdAt: DateTime.now().subtract(const Duration(hours: 3)),
+      likesCount: 28,
+      commentsCount: 6,
+      sharesCount: 4,
+      isLiked: false,
+      tags: const ['TowerB', 'Concrete', 'SiteProgress'],
+      photos: const [
+        'https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=800&q=80',
+      ],
+    ),
+  ];
+
   FeedCubit([WorkerRepository? repo])
       : _repo = repo ?? WorkerRepository(),
-        super(const Idle()) {
+        super(Loaded(List.unmodifiable(defaultFeedPosts))) {
+    _posts = List<FeedPost>.from(defaultFeedPosts);
     load();
   }
 
   final WorkerRepository _repo;
 
-  List<FeedPost> _posts = [];
+  List<FeedPost> _posts = List<FeedPost>.from(defaultFeedPosts);
 
   Future<void> load({String? search, String? tag, bool refresh = false}) async {
     if (!refresh && (state is! Loaded || _posts.isEmpty)) {
@@ -73,16 +95,19 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
         );
       }).toList();
 
-      _posts = enriched;
+      if (enriched.isEmpty && (search == null || search.isEmpty) && (tag == null || tag.isEmpty)) {
+        _posts = List<FeedPost>.from(defaultFeedPosts);
+      } else {
+        _posts = enriched;
+      }
       emit(Loaded(List.unmodifiable(_posts)));
     } catch (e) {
       // ignore: avoid_print
       print('⚠️ [FeedCubit] Network fetch failed: $e');
       if (_posts.isEmpty) {
-        emit(Loaded(const []));
-      } else {
-        emit(Loaded(List.unmodifiable(_posts)));
+        _posts = List<FeedPost>.from(defaultFeedPosts);
       }
+      emit(Loaded(List.unmodifiable(_posts)));
     }
   }
 

@@ -218,6 +218,136 @@ class CompanyRepository {
     }
   }
 
+  /// Static fallback work posts from Company for Subcontractor
+  static final List<Map<String, dynamic>> defaultWorkPosts = [
+    {
+      "id": "7f3c2a10-5b6e-4c1d-9a2f-3d8e1b4c6a90",
+      "title": "Tower B – Masonry and Plastering Work",
+      "description": "Brickwork and plastering for floors 1 to 12 of Tower B.",
+      "site": {
+        "name": "Prestige Tower B",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "latitude": 12.9279,
+        "longitude": 77.6761,
+      },
+      "roles": [
+        {
+          "trade": "Mason",
+          "workersRequired": 20,
+          "wagePerDay": 850,
+          "minExperienceYears": 2,
+        },
+        {
+          "trade": "Helper",
+          "workersRequired": 30,
+          "wagePerDay": 550,
+          "minExperienceYears": 0,
+        },
+      ],
+      "budgetMin": 1500000,
+      "budgetMax": 2200000,
+      "startDate": "2026-12-15",
+      "endDate": "2027-03-15",
+      "durationDays": 90,
+      "applicationDeadline": "2026-12-10",
+      "requiredDocuments": ["GST", "PAN", "PastProjects"],
+      "company": {
+        "id": "52c1664b-dbd2-44c7-9952-e33f75ea96b8",
+        "name": "Infyle Infra Tech Pvt Ltd",
+        "logoUrl": "https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg",
+        "verified": true,
+      },
+      "applicationCount": 4,
+      "hasApplied": false,
+      "saved": false,
+      "status": "open",
+      "createdAt": "2026-11-30T10:00:00.000Z",
+    },
+    {
+      "id": "b21d8e47-9c03-4f5a-8e6b-1a7c2d9f4e35",
+      "title": "Warehouse Block – Shuttering and Concrete Work",
+      "description": "Shuttering, rebar tying and concrete pouring for a ground-plus-one warehouse structure.",
+      "site": {
+        "name": "Infyle Logistics Park",
+        "city": "Hyderabad",
+        "state": "Telangana",
+        "latitude": 17.385,
+        "longitude": 78.4867,
+      },
+      "roles": [
+        {
+          "trade": "Carpenter (Shuttering)",
+          "workersRequired": 12,
+          "wagePerDay": 900,
+          "minExperienceYears": 3,
+        },
+        {
+          "trade": "Bar Bender",
+          "workersRequired": 8,
+          "wagePerDay": 800,
+          "minExperienceYears": 2,
+        },
+        {
+          "trade": "Helper",
+          "workersRequired": 20,
+          "wagePerDay": 550,
+          "minExperienceYears": 0,
+        },
+      ],
+      "budgetMin": 900000,
+      "budgetMax": 1300000,
+      "startDate": "2026-12-20",
+      "endDate": "2027-02-28",
+      "durationDays": 70,
+      "applicationDeadline": "2026-12-12",
+      "requiredDocuments": ["GST", "PAN"],
+      "company": {
+        "id": "52c1664b-dbd2-44c7-9952-e33f75ea96b8",
+        "name": "Infyle Infra Tech Pvt Ltd",
+        "logoUrl": "https://png.pngtree.com/template/20191014/ourmid/pngtree-building-and-construction-logo-design-template-navy-blue-image_317812.jpg",
+        "verified": true,
+      },
+      "applicationCount": 9,
+      "hasApplied": true,
+      "saved": false,
+      "status": "open",
+      "createdAt": "2026-11-28T08:30:00.000Z",
+    },
+  ];
+
+  /// GET /tenders or /work-posts - LIST WORK POSTS FOR SUBCONTRACTOR
+  Future<List<Map<String, dynamic>>> getWorkPosts({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? city,
+  }) async {
+    try {
+      final r = await _client.dio.get('/tenders', queryParameters: {
+        'page': page,
+        'limit': limit,
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (city != null && city.isNotEmpty) 'city': city,
+      });
+      final raw = r.data;
+      if (raw is Map) {
+        final d = raw['data'];
+        if (d is List) return List<Map<String, dynamic>>.from(d);
+        if (d is Map && d['data'] is List) return List<Map<String, dynamic>>.from(d['data']);
+        if (raw['items'] is List) return List<Map<String, dynamic>>.from(raw['items']);
+      }
+      if (raw is List) return List<Map<String, dynamic>>.from(raw);
+    } catch (_) {}
+    return List<Map<String, dynamic>>.from(defaultWorkPosts);
+  }
+
+  /// POST /tenders/:id/applications - APPLY FOR WORK POST (SUBCONTRACTOR PROPOSAL)
+  Future<Map<String, dynamic>> applyWorkPost(String workId, Map<String, dynamic> proposalData) async {
+    final r = await _client.dio.post('/tenders/$workId/applications', data: proposalData);
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
+  }
+
   /// 2. GET /jobs - LIST COMPANY JOBS
   Future<List<Map<String, dynamic>>> getCompanyJobs({
     int page = 1,

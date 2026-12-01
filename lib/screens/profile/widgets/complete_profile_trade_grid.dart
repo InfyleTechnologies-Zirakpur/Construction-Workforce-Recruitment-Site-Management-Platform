@@ -18,6 +18,22 @@ class CompleteProfileTradeGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tradeOptions.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: Text(
+            'No matching skills found',
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),

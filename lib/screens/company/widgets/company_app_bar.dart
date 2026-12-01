@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_config.dart';
@@ -17,6 +18,10 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showProfileAvatar;
   final VoidCallback? onBackPressed;
 
+  /// null = normal white app bar.
+  /// 0.0 to 1.0 = used on a gradient (0 = white text, 1 = normal dark text).
+  final double? gradientProgress;
+
   const CompanyAppBar({
     super.key,
     this.onProfileTap,
@@ -26,6 +31,7 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showNotifications = true,
     this.showProfileAvatar = true,
     this.onBackPressed,
+    this.gradientProgress,
   });
 
   @override
@@ -74,15 +80,32 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final resolvedLogoUrl = _resolveImageUrl(logoUrl);
 
+    final onGradient = gradientProgress != null;
+    final t = gradientProgress ?? 1.0;
+    final textColor = Color.lerp(Colors.white, AppColors.dark, t)!;
+    final accentColor = Color.lerp(Colors.white, AppColors.companyPrimary, t)!;
+    final subtitleColor = Color.lerp(Colors.white, AppColors.textSecondary, t)!;
+
     return AppBar(
-      backgroundColor: AppColors.card,
+      toolbarHeight: 60,
+      // The gradient layout paints the background when used on a gradient
+      backgroundColor: onGradient ? Colors.transparent : AppColors.card,
+      systemOverlayStyle: onGradient
+          ? SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              // Android
+              statusBarIconBrightness: t < 0.5 ? Brightness.light : Brightness.dark,
+              // iOS
+              statusBarBrightness: t < 0.5 ? Brightness.dark : Brightness.light,
+            )
+          : null,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       titleSpacing: showBackButton ? 0 : 16,
       leading: showBackButton
           ? IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.dark, size: 19),
+              icon: Icon(Icons.arrow_back_ios_new_rounded, color: textColor, size: 19),
               tooltip: 'Back',
               onPressed: onBackPressed ?? () => Navigator.maybePop(context),
             )
@@ -92,14 +115,14 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           RichText(
-            text: const TextSpan(
+            text: TextSpan(
               children: [
                 TextSpan(
                   text: 'Flow',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.dark,
+                    color: textColor,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -108,7 +131,7 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.companyPrimary,
+                    color: accentColor,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -116,12 +139,12 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Workforce Recruitment',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w400,
-              color: AppColors.textSecondary,
+              color: subtitleColor,
             ),
           ),
         ],
@@ -148,11 +171,11 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.all(8.0),
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
                       child: Icon(
                         Icons.notifications_none_rounded,
-                        color: AppColors.dark,
+                        color: textColor,
                         size: 24,
                       ),
                     ),
@@ -164,9 +187,12 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: AppColors.companyPrimary,
+                            color: accentColor,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
+                            border: Border.all(
+                              color: Color.lerp(AppColors.companyPrimary, Colors.white, t)!,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
@@ -195,6 +221,14 @@ class CompanyAppBar extends StatelessWidget implements PreferredSizeWidget {
                         offset: const Offset(0, 1),
                       ),
                     ],
+                  ),
+                  // White ring so the avatar stays visible on the gradient
+                  foregroundDecoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 1 - t),
+                      width: 1.5,
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: resolvedLogoUrl != null
