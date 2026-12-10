@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
@@ -194,7 +195,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (isCompany) {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => const CompanyHomeScreen(initialTabIndex: 4),
+              builder: (_) => const CompanyHomeScreen(initialTabIndex: 3),
             ),
           );
         } else {
@@ -267,10 +268,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (!mounted) return;
 
         if (matchedJob != null) {
-          showModalBottomSheet(
+          showSmoothModalSheet(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
             builder: (_) => JobDetailsSheet(job: matchedJob!),
           );
         } else {
@@ -319,10 +318,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (!mounted) return;
 
         if (matchedJob != null) {
-          showModalBottomSheet(
+          showSmoothModalSheet(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
             builder: (_) => JobDetailsSheet(job: matchedJob!),
           );
         } else {
@@ -341,10 +338,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _showNotificationSheet(WorkerNotification notification) {
     final actionLabel = _getPrimaryActionLabel(notification);
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => NotificationDetailsSheet(
         notification: notification,
         primaryActionLabel: actionLabel,

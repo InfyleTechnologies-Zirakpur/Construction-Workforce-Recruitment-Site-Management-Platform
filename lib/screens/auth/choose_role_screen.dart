@@ -121,7 +121,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                                 index: 0,
                                 title: 'Job Seeker',
                                 description:
-                                    'Your next job is just a tap away. Explore verified site work & assured wages.',
+                                    'Your next job is just a tap away. Explore verified site work & trusted employers.',
                                 imageAsset: 'assets/role_job_seeker.png',
                                 cardBgColor: const Color(0xFFF0F7FE),
                                 cardBorderColor: const Color(0xFFD2E5FC),

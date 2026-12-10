@@ -1,9 +1,24 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/api/api_client.dart';
+import '../../core/models/models.dart';
+import 'worker_repository.dart';
 
 class CompanyRepository {
   CompanyRepository({ApiClient? client}) : _client = client ?? ApiClient.instance;
   final ApiClient _client;
+
+  Future<bool> isSubcontractorRole() async {
+    const storageEncrypted = FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    );
+    const storagePlain = FlutterSecureStorage();
+    final role = (await storageEncrypted.read(key: 'role')) ??
+        (await storagePlain.read(key: 'role'));
+    return role?.trim().toLowerCase() == 'subcontractor';
+  }
+
+  Future<bool> _isSubcontractorRole() => isSubcontractorRole();
 
   Future<Map<String, dynamic>> registerCompany({
     required String fullName,
@@ -73,6 +88,113 @@ class CompanyRepository {
     return raw;
   }
 
+  // --- SUBCONTRACTOR PHONE OTP SIGNUP (supports optional email fallback) ---
+  Future<Map<String, dynamic>> sendSubcontractorSignupOtp({
+    required String name,
+    String? email,
+    String? phone,
+    bool requirePassword = true,
+  }) async {
+    final r = await _client.dio.post('/auth/signup/subcontractor/send-otp', data: {
+      'fullName': name,
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'requirePassword': requirePassword,
+      'role': 'subcontractor',
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
+  Future<Map<String, dynamic>> verifySubcontractorSignupOtp({
+    String? email,
+    String? phone,
+    required String otp,
+  }) async {
+    final r = await _client.dio.post('/auth/signup/subcontractor/verify-otp', data: {
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'otp': otp,
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
+  Future<Map<String, dynamic>> setSubcontractorSignupPassword({
+    required String signupToken,
+    required String password,
+    required String confirmPassword,
+  }) async {
+    final r = await _client.dio.post('/auth/signup/subcontractor/set-password', data: {
+      'signupToken': signupToken,
+      'password': password,
+      'confirmPassword': confirmPassword,
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
+  // --- SUBCONTRACTOR PHONE + OTP LOGIN (SUBCONTRACTOR_AUTH_API.md) ---
+  Future<Map<String, dynamic>> sendSubcontractorLoginOtp({
+    required String phone,
+  }) async {
+    final r = await _client.dio.post('/auth/login/subcontractor/send-otp', data: {
+      'phone': phone,
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
+  Future<Map<String, dynamic>> verifySubcontractorLoginOtp({
+    required String phone,
+    required String otp,
+    String? idToken,
+  }) async {
+    final r = await _client.dio.post('/auth/login/subcontractor/verify-otp', data: {
+      'phone': phone,
+      'otp': otp,
+      if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
+  Future<Map<String, dynamic>> resendSubcontractorOtp({
+    required String phone,
+    String purpose = 'login',
+  }) async {
+    final r = await _client.dio.post('/auth/subcontractor/resend-otp', data: {
+      'phone': phone,
+      'purpose': purpose,
+    });
+    final raw = Map<String, dynamic>.from(r.data is Map ? r.data : {});
+    if (raw['data'] is Map) {
+      final inner = Map<String, dynamic>.from(raw['data'] as Map);
+      return {...raw, ...inner};
+    }
+    return raw;
+  }
+
   Future<Map<String, dynamic>> loginCompany({required String email, required String password}) async {
     final r = await _client.dio.post('/auth/login', data: {
       'method': 'email',
@@ -87,12 +209,14 @@ class CompanyRepository {
     return raw;
   }
 
-  /// GET /companies/user/:userId or GET /companies/user/ - Retrieve company profile by user id or currently logged-in user
+  /// GET /companies/user/:userId or /subcontractors/user/:userId
   Future<Map<String, dynamic>?> getCompanyByUserId([String? userId]) async {
+    final isSub = await _isSubcontractorRole();
+    final base = isSub ? '/subcontractors' : '/companies';
     try {
       final path = (userId != null && userId.trim().isNotEmpty)
-          ? '/companies/user/${userId.trim()}'
-          : '/companies/user/';
+          ? '$base/user/${userId.trim()}'
+          : '$base/user/';
       final r = await _client.dio.get(path);
       final raw = r.data;
       if (raw is Map) {
@@ -106,8 +230,8 @@ class CompanyRepository {
     } catch (_) {
       try {
         final altPath = (userId != null && userId.trim().isNotEmpty)
-            ? '/companies/user/${userId.trim()}'
-            : '/companies/user';
+            ? '$base/user/${userId.trim()}'
+            : '$base/user';
         final r = await _client.dio.get(altPath);
         final raw = r.data;
         if (raw is Map) {
@@ -142,18 +266,26 @@ class CompanyRepository {
 
   // --- COMPANY PROFILE APIS ---
 
-  /// 1. POST /api/v1/companies - Register a new company profile
+  /// 1. POST /companies or /subcontractors - Register a new business profile
   Future<Map<String, dynamic>> createCompanyProfile(Map<String, dynamic> body) async {
-    final r = await _client.dio.post('/companies', data: body);
+    final isSub = await _isSubcontractorRole();
+    final path = isSub ? '/subcontractors' : '/companies';
+    final r = await _client.dio.post(path, data: body);
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
-  /// 2. GET /api/v1/companies/my-profiles - Retrieve company profiles owned by current logged-in company user
+  /// 2. GET /companies/my-profiles or /subcontractors/my-profiles
   Future<List<Map<String, dynamic>>> getMyProfiles() async {
-    final r = await _client.dio.get('/companies/my-profiles');
+    final isSub = await _isSubcontractorRole();
+    final path = isSub ? '/subcontractors/my-profiles' : '/companies/my-profiles';
+    final r = await _client.dio.get(path);
     final d = r.data['data'];
-    if (d is Map && d['data'] is List) return List<Map<String, dynamic>>.from(d['data']);
-    if (d is List) return List<Map<String, dynamic>>.from(d);
+    if (d is Map && d['data'] is List) {
+      return (d['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is List) {
+      return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
     return [];
   }
 
@@ -167,9 +299,11 @@ class CompanyRepository {
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
-  /// 4. GET /api/v1/companies/:id - View single company details by UUID
+  /// 4. GET /companies/:id or /subcontractors/:id - View single profile details by UUID
   Future<Map<String, dynamic>> getCompanyById(String id) async {
-    final r = await _client.dio.get('/companies/$id');
+    final isSub = await _isSubcontractorRole();
+    final path = isSub ? '/subcontractors/$id' : '/companies/$id';
+    final r = await _client.dio.get(path);
     final raw = r.data;
     if (raw is Map) {
       var d = raw['data'] ?? raw;
@@ -181,9 +315,11 @@ class CompanyRepository {
     return <String, dynamic>{};
   }
 
-  /// 5. PATCH /api/v1/companies/:id - Update company profile details
+  /// 5. PATCH /companies/:id or /subcontractors/:id - Update business profile details
   Future<Map<String, dynamic>> updateCompanyProfile(String id, Map<String, dynamic> body) async {
-    final r = await _client.dio.patch('/companies/$id', data: body);
+    final isSub = await _isSubcontractorRole();
+    final path = isSub ? '/subcontractors/$id' : '/companies/$id';
+    final r = await _client.dio.patch(path, data: body);
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
@@ -196,20 +332,29 @@ class CompanyRepository {
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
-  // --- JOB MANAGEMENT APIS FOR COMPANY ---
+  // --- JOB MANAGEMENT APIS FOR COMPANY / SUBCONTRACTOR ---
 
   /// 1. POST /jobs - CREATE JOB POSTING
   Future<Map<String, dynamic>> createJob(Map<String, dynamic> body) async {
+    final payload = Map<String, dynamic>.from(body);
+    if (payload['tenderId'] == null && await _isSubcontractorRole()) {
+      try {
+        final awarded = await getAwardedTenders();
+        if (awarded.isNotEmpty && awarded.first['id'] != null) {
+          payload['tenderId'] = awarded.first['id'].toString();
+        }
+      } catch (_) {}
+    }
+
     try {
-      final r = await _client.dio.post('/jobs', data: body);
+      final r = await _client.dio.post('/jobs', data: payload);
       return Map<String, dynamic>.from(r.data['data'] ?? r.data);
     } on DioException catch (e) {
       if (e.response?.statusCode == 422 || e.response?.statusCode == 400) {
-        // Fallback: strip extra metadata fields if rejected by older backend schema
-        final stripped = Map<String, dynamic>.from(body)
+        final stripped = Map<String, dynamic>.from(payload)
           ..remove('projectType')
           ..remove('experienceLevel');
-        if (stripped.length < body.length) {
+        if (stripped.length < payload.length) {
           final r2 = await _client.dio.post('/jobs', data: stripped);
           return Map<String, dynamic>.from(r2.data['data'] ?? r2.data);
         }
@@ -316,30 +461,216 @@ class CompanyRepository {
     },
   ];
 
-  /// GET /tenders or /work-posts - LIST WORK POSTS FOR SUBCONTRACTOR
+  /// GET /tenders/home-feed - SINGLE UNIFIED HOME FEED (LATEST WORK PACKAGES + POSTS)
+  Future<Map<String, dynamic>> getHomeFeed({
+    int workLimit = 20,
+    int postLimit = 20,
+    String? search,
+    String? city,
+    String? tag,
+  }) async {
+    final currentUserId = await WorkerRepository().getCurrentUserId();
+    try {
+      final r = await _client.dio.get(
+        '/tenders/home-feed',
+        queryParameters: {
+          'workLimit': workLimit,
+          'postLimit': postLimit,
+          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
+          if (tag != null && tag.trim().isNotEmpty) 'tag': tag.trim(),
+        },
+      );
+      final raw = r.data;
+      final d = raw is Map ? (raw['data'] ?? raw) : raw;
+      if (d is Map) {
+        final workRaw = (d['workPosts'] is List) ? (d['workPosts'] as List) : const [];
+        final postsRaw = (d['posts'] is List) ? (d['posts'] as List) : const [];
+        final itemsRaw = (d['feedItems'] is List) ? (d['feedItems'] as List) : const [];
+
+        final workPosts = workRaw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final posts = postsRaw
+            .whereType<Map>()
+            .map((e) => FeedPost.fromJson(
+                  Map<String, dynamic>.from(e),
+                  currentUserId: currentUserId,
+                ))
+            .toList();
+
+        final feedItems = <Map<String, dynamic>>[];
+        for (final entry in itemsRaw.whereType<Map>()) {
+          final type = (entry['type'] ?? '').toString();
+          final payload = entry['data'];
+          if (payload is! Map) continue;
+          final map = Map<String, dynamic>.from(payload);
+          feedItems.add({
+            'type': type,
+            'createdAt': entry['createdAt'] ?? map['createdAt'],
+            'data': type == 'post'
+                ? FeedPost.fromJson(map, currentUserId: currentUserId)
+                : map,
+          });
+        }
+
+        if (feedItems.isEmpty && (workPosts.isNotEmpty || posts.isNotEmpty)) {
+          feedItems.addAll(_mergeHomeFeedItems(workPosts, posts));
+        }
+
+        return {
+          'workPosts': workPosts,
+          'posts': posts,
+          'feedItems': feedItems,
+        };
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+    }
+
+    // Fallback only if backend server hasn't been rebuilt with /tenders/home-feed yet
+    final results = await Future.wait([
+      getWorkPosts(limit: workLimit, search: search, city: city)
+          .catchError((_) => <Map<String, dynamic>>[]),
+      WorkerRepository()
+          .fetchPosts(page: 1, limit: postLimit, search: search, tag: tag)
+          .catchError((_) => <String, dynamic>{'items': <FeedPost>[]}),
+    ]);
+    final workPosts = results[0] as List<Map<String, dynamic>>;
+    final postRes = results[1] as Map<String, dynamic>;
+    final posts = (postRes['items'] as List<FeedPost>?) ?? <FeedPost>[];
+    return {
+      'workPosts': workPosts,
+      'posts': posts,
+      'feedItems': _mergeHomeFeedItems(workPosts, posts),
+    };
+  }
+
+  List<Map<String, dynamic>> _mergeHomeFeedItems(
+    List<Map<String, dynamic>> workPosts,
+    List<FeedPost> posts,
+  ) {
+    final merged = <Map<String, dynamic>>[
+      ...workPosts.map((w) => {
+            'type': 'work_post',
+            'createdAt': w['createdAt']?.toString(),
+            'data': w,
+          }),
+      ...posts.map((p) => {
+            'type': 'post',
+            'createdAt': p.createdAt.toIso8601String(),
+            'data': p,
+          }),
+    ];
+    merged.sort((a, b) {
+      final dtA = DateTime.tryParse(a['createdAt']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final dtB = DateTime.tryParse(b['createdAt']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return dtB.compareTo(dtA);
+    });
+    return merged;
+  }
+
+  /// GET /tenders - LIST WORK POSTS FOR SUBCONTRACTOR FROM BACKEND API ONLY
   Future<List<Map<String, dynamic>>> getWorkPosts({
     int page = 1,
     int limit = 20,
     String? search,
     String? city,
   }) async {
-    try {
-      final r = await _client.dio.get('/tenders', queryParameters: {
-        'page': page,
-        'limit': limit,
-        if (search != null && search.isNotEmpty) 'search': search,
-        if (city != null && city.isNotEmpty) 'city': city,
-      });
-      final raw = r.data;
-      if (raw is Map) {
-        final d = raw['data'];
-        if (d is List) return List<Map<String, dynamic>>.from(d);
-        if (d is Map && d['data'] is List) return List<Map<String, dynamic>>.from(d['data']);
-        if (raw['items'] is List) return List<Map<String, dynamic>>.from(raw['items']);
+    final r = await _client.dio.get('/tenders', queryParameters: {
+      'page': page,
+      'limit': limit,
+      if (search != null && search.isNotEmpty) 'search': search,
+      if (city != null && city.isNotEmpty) 'city': city,
+    });
+    final raw = r.data;
+    if (raw is Map) {
+      final d = raw['data'];
+      if (d is List) {
+        return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
-      if (raw is List) return List<Map<String, dynamic>>.from(raw);
-    } catch (_) {}
-    return List<Map<String, dynamic>>.from(defaultWorkPosts);
+      if (d is Map && d['data'] is List) {
+        return (d['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (d is Map && d['items'] is List) {
+        return (d['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (raw['items'] is List) {
+        return (raw['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+    }
+    if (raw is List) {
+      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return [];
+  }
+
+  /// GET /tenders/awarded - LIST AWARDED TENDERS WITH UNMASKED DETAILS
+  Future<List<Map<String, dynamic>>> getAwardedTenders() async {
+    final r = await _client.dio.get('/tenders/awarded');
+    final raw = r.data;
+    final d = raw is Map ? (raw['data'] ?? raw) : raw;
+    if (d is List) {
+      return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is Map && d['data'] is List) {
+      return (d['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is Map && d['items'] is List) {
+      return (d['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (raw is Map && raw['items'] is List) {
+      return (raw['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return [];
+  }
+
+  /// GET /tenders/:id - GET SINGLE TENDER DETAILS
+  Future<Map<String, dynamic>> getTenderById(String tenderId) async {
+    final r = await _client.dio.get('/tenders/$tenderId');
+    final raw = r.data;
+    if (raw is Map) {
+      final d = raw['data'] ?? raw;
+      if (d is Map && d['data'] is Map) {
+        return Map<String, dynamic>.from(d['data'] as Map);
+      }
+      if (d is Map) {
+        return Map<String, dynamic>.from(d);
+      }
+    }
+    return {};
+  }
+
+  /// GET /tenders/applications/mine - LIST SUBCONTRACTOR TENDER APPLICATIONS
+  Future<List<Map<String, dynamic>>> getMyTenderApplications() async {
+    final r = await _client.dio.get('/tenders/applications/mine');
+    final raw = r.data;
+    final d = raw is Map ? (raw['data'] ?? raw) : raw;
+    if (d is List) {
+      return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is Map && d['data'] is List) {
+      return (d['data'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is Map && d['items'] is List) {
+      return (d['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (d is Map && d['applications'] is List) {
+      return (d['applications'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    if (raw is Map && raw['items'] is List) {
+      return (raw['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return [];
+  }
+
+  /// POST /tenders/applications/:id/withdraw - WITHDRAW TENDER APPLICATION
+  Future<Map<String, dynamic>> withdrawTenderApplication(String applicationId) async {
+    final r = await _client.dio.post('/tenders/applications/$applicationId/withdraw');
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
   /// POST /tenders/:id/applications - APPLY FOR WORK POST (SUBCONTRACTOR PROPOSAL)
@@ -402,8 +733,44 @@ class CompanyRepository {
   }
 
   /// 5. POST /jobs/:id/close - CLOSE JOB POSTING
-  Future<Map<String, dynamic>> closeJob(String id) async {
-    final r = await _client.dio.post('/jobs/$id/close');
+  Future<Map<String, dynamic>> closeJob(String id, {String? reason}) async {
+    final trimmed = reason?.trim();
+    final r = await _client.dio.post(
+      '/jobs/$id/close',
+      data: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+    );
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
+  }
+
+  /// 6. DELETE /jobs/:id - SUBCONTRACTOR PERMANENTLY DELETES JOB & NOTIFIES APPLICANTS
+  Future<Map<String, dynamic>> deleteJob(String id, {String? reason}) async {
+    final trimmed = reason?.trim();
+    final r = await _client.dio.delete(
+      '/jobs/$id',
+      queryParameters: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+      data: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+    );
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
+  }
+
+  /// 7. DELETE /jobs/all - SUBCONTRACTOR DELETES ALL JOB POSTS & NOTIFIES APPLICANTS
+  Future<Map<String, dynamic>> deleteAllJobs({String? reason}) async {
+    final trimmed = reason?.trim();
+    final r = await _client.dio.delete(
+      '/jobs/all',
+      queryParameters: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+      data: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+    );
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 
@@ -495,6 +862,40 @@ class CompanyRepository {
     final r = await _client.dio.post('/applications/bulk-shortlist', data: {
       'applicationIds': applicationIds,
     });
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
+  }
+
+  /// 14. DELETE /applications/:id - SUBCONTRACTOR REMOVES ONE CANDIDATE & NOTIFIES
+  Future<Map<String, dynamic>> removeApplication(
+    String id, {
+    String? reason,
+  }) async {
+    final trimmed = reason?.trim();
+    final r = await _client.dio.delete(
+      '/applications/$id',
+      queryParameters: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+      data: {
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+    );
+    return Map<String, dynamic>.from(r.data['data'] ?? r.data);
+  }
+
+  /// 15. POST /applications/bulk-remove - SUBCONTRACTOR REMOVES MULTIPLE CANDIDATES & NOTIFIES
+  Future<Map<String, dynamic>> bulkRemoveApplications(
+    List<String> applicationIds, {
+    String? reason,
+  }) async {
+    final trimmed = reason?.trim();
+    final r = await _client.dio.post(
+      '/applications/bulk-remove',
+      data: {
+        'applicationIds': applicationIds,
+        if (trimmed != null && trimmed.isNotEmpty) 'reason': trimmed,
+      },
+    );
     return Map<String, dynamic>.from(r.data['data'] ?? r.data);
   }
 

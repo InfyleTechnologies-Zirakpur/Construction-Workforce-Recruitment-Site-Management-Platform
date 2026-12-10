@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/construction_skills.dart';
 import '../../../core/models/models.dart';
+import '../../../core/widgets/sheets/app_modal_sheet.dart';
 
 class _ExperienceItemControllers {
   final TextEditingController titleController;
@@ -24,6 +25,26 @@ class _ExperienceItemControllers {
   }
 }
 
+class _EducationItemControllers {
+  final TextEditingController qualificationController;
+  final TextEditingController instituteController;
+  final TextEditingController yearController;
+
+  _EducationItemControllers({
+    required String qualification,
+    required String instituteName,
+    required String yearOfPassing,
+  })  : qualificationController = TextEditingController(text: qualification),
+        instituteController = TextEditingController(text: instituteName),
+        yearController = TextEditingController(text: yearOfPassing);
+
+  void dispose() {
+    qualificationController.dispose();
+    instituteController.dispose();
+    yearController.dispose();
+  }
+}
+
 class EditProfileSheet extends StatefulWidget {
   final WorkerProfile profile;
   final ValueChanged<Map<String, dynamic>> onSave;
@@ -39,10 +60,8 @@ class EditProfileSheet extends StatefulWidget {
     required WorkerProfile profile,
     required ValueChanged<Map<String, dynamic>> onSave,
   }) {
-    return showModalBottomSheet(
+    return showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => EditProfileSheet(profile: profile, onSave: onSave),
     );
   }
@@ -57,6 +76,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   late final TextEditingController _skillsController;
   late final TextEditingController _emailController;
   late final List<_ExperienceItemControllers> _experienceList;
+  late final List<_EducationItemControllers> _educationList;
 
   String _selectedCategoryKey = ConstructionSkills.categories.first.key;
 
@@ -92,6 +112,14 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         years: '1',
       ));
     }
+
+    _educationList = widget.profile.education.map((WorkerEducation e) {
+      return _EducationItemControllers(
+        qualification: e.qualification,
+        instituteName: e.instituteName,
+        yearOfPassing: e.yearOfPassing,
+      );
+    }).toList();
   }
 
   @override
@@ -101,6 +129,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     _skillsController.dispose();
     _emailController.dispose();
     for (final item in _experienceList) {
+      item.dispose();
+    }
+    for (final item in _educationList) {
       item.dispose();
     }
     super.dispose();
@@ -134,6 +165,23 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     if (_experienceList.length <= 1) return;
     setState(() {
       final removed = _experienceList.removeAt(index);
+      removed.dispose();
+    });
+  }
+
+  void _addEducationItem({String qualification = ''}) {
+    setState(() {
+      _educationList.add(_EducationItemControllers(
+        qualification: qualification,
+        instituteName: '',
+        yearOfPassing: '',
+      ));
+    });
+  }
+
+  void _removeEducationItem(int index) {
+    setState(() {
+      final removed = _educationList.removeAt(index);
       removed.dispose();
     });
   }
@@ -173,12 +221,27 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         .where((exp) => exp['company']!.isNotEmpty || exp['title']!.isNotEmpty)
         .toList();
 
+    final education = _educationList
+        .map((item) {
+          final q = item.qualificationController.text.trim();
+          final inst = item.instituteController.text.trim();
+          final yr = item.yearController.text.trim();
+          if (q.isEmpty && inst.isEmpty && yr.isEmpty) return null;
+          return {
+            'qualification': q.isNotEmpty ? q : 'Formal / Trade Education',
+            if (inst.isNotEmpty) 'instituteName': inst,
+            if (yr.isNotEmpty) 'yearOfPassing': yr,
+          };
+        })
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
     final Map<String, dynamic> payload = {
       'name': name,
       'city': city,
       'skills': skills.isNotEmpty ? skills : ['Site Engineer'],
       'experience': experience,
-      'education': widget.profile.education,
+      'education': education,
     };
 
     if (email.isNotEmpty) {
@@ -361,7 +424,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildInputLabel('Work Experience ({ title, company, years })'),
+                  _buildInputLabel('Work Experience'),
                   TextButton.icon(
                     onPressed: _addExperienceItem,
                     icon: const Icon(Icons.add_circle_outline, size: 16, color: AppColors.primary),
@@ -381,75 +444,209 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                 ],
               ),
               const SizedBox(height: 4),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _experienceList.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final item = _experienceList[index];
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
+              Column(
+                children: [
+                  for (var index = 0; index < _experienceList.length; index++) ...[
+                    if (index > 0) const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Experience #${index + 1}',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              if (_experienceList.length > 1)
+                                InkWell(
+                                  onTap: () => _removeExperienceItem(index),
+                                  child: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: _buildMiniField(
+                                  controller: _experienceList[index].titleController,
+                                  hintText: 'Job Title (e.g. Mason)',
+                                  icon: Icons.badge_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: _buildMiniField(
+                                  controller: _experienceList[index].yearsController,
+                                  hintText: 'Years (e.g. 3)',
+                                  icon: Icons.access_time_rounded,
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          _buildMiniField(
+                            controller: _experienceList[index].companyController,
+                            hintText: 'Company / Site (e.g. XYZ Constructions)',
+                            icon: Icons.business_outlined,
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Experience #${index + 1}',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // 7. EDUCATION LIST ({ qualification, instituteName, yearOfPassing })
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildInputLabel('Education & Qualifications'),
+                  TextButton.icon(
+                    onPressed: () => _addEducationItem(),
+                    icon: const Icon(Icons.add_circle_outline, size: 16, color: AppColors.primary),
+                    label: const Text(
+                      'Add Education',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ConstructionSkills.educationCategories.map((level) {
+                  return InkWell(
+                    onTap: () {
+                      final emptyIdx = _educationList.indexWhere(
+                        (e) => e.qualificationController.text.trim().isEmpty,
+                      );
+                      if (emptyIdx != -1) {
+                        setState(() => _educationList[emptyIdx].qualificationController.text = level);
+                      } else {
+                        _addEducationItem(qualification: level);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.peachBackground,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.peachBorder, width: 0.8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add, size: 12, color: AppColors.primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            level,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.peachText,
                             ),
-                            if (_experienceList.length > 1)
-                              InkWell(
-                                onTap: () => _removeExperienceItem(index),
-                                child: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: _buildMiniField(
-                                controller: item.titleController,
-                                hintText: 'Job Title (e.g. Mason)',
-                                icon: Icons.badge_outlined,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              flex: 2,
-                              child: _buildMiniField(
-                                controller: item.yearsController,
-                                hintText: 'Years (e.g. 3)',
-                                icon: Icons.access_time_rounded,
-                                keyboardType: TextInputType.number,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        _buildMiniField(
-                          controller: item.companyController,
-                          hintText: 'Company / Site (e.g. XYZ Constructions)',
-                          icon: Icons.business_outlined,
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   );
-                },
+                }).toList(),
               ),
+              if (_educationList.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Column(
+                  children: [
+                    for (var index = 0; index < _educationList.length; index++) ...[
+                      if (index > 0) const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Education #${index + 1}',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _removeEducationItem(index),
+                                  child: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildMiniField(
+                                    controller: _educationList[index].qualificationController,
+                                    hintText: 'Qualification (e.g. ITI / 10th Pass)',
+                                    icon: Icons.school_outlined,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 2,
+                                  child: _buildMiniField(
+                                    controller: _educationList[index].yearController,
+                                    hintText: 'Year (2022)',
+                                    icon: Icons.calendar_today_outlined,
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            _buildMiniField(
+                              controller: _educationList[index].instituteController,
+                              hintText: 'School / Institute / Board',
+                              icon: Icons.account_balance_outlined,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
               const SizedBox(height: 24),
 
               // SAVE BUTTON

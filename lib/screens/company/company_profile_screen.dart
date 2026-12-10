@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
+import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
 import '../../features/repositories/worker_repository.dart';
 import '../auth/login_screen.dart';
@@ -153,20 +155,14 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     );
 
     if (confirm && mounted) {
+      ApiClient.isLoggingOut = true;
+      try {
+        context.read<FeedCubit>().reset();
+      } catch (_) {}
       try {
         await NotificationService.instance.handleLogout();
       } catch (_) {}
-      try {
-        const storage = FlutterSecureStorage();
-        String? fcmToken;
-        try {
-          fcmToken = await storage.read(key: 'fcmDeviceToken');
-        } catch (_) {}
-        try {
-          await _repo.logout(fcmToken: fcmToken);
-        } catch (_) {}
-        await storage.deleteAll();
-      } catch (_) {}
+      await ApiClient.clearAllStorage();
 
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
 import '../../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../../features/bloc/worker_blocs.dart';
 import '../../home/widgets/job_details_sheet.dart';
 import '../my_jobs_screen.dart';
@@ -31,10 +32,8 @@ class MyJobCard extends StatelessWidget {
   });
 
   void _openDetails(BuildContext context) {
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => JobDetailsSheet(job: job),
     );
   }
@@ -88,11 +87,6 @@ class MyJobCard extends StatelessWidget {
         );
       }
     }
-  }
-
-  String _formatPay(int pay) {
-    if (pay <= 0) return '0.00';
-    return pay.toString();
   }
 
   String _formatWorkType(String type) {
@@ -223,26 +217,26 @@ class MyJobCard extends StatelessWidget {
       }
     }
 
-    final payStr = _formatPay(job.dailyPay);
     final workTypeStr = _formatWorkType(job.projectType);
     final tradeTheme = _getTradeTheme(job.title);
     final dateText = _formatDate(job.createdAt);
     final headcount = job.workforceRequired;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return RepaintBoundary(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border, width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x06000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -369,18 +363,7 @@ class MyJobCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // Row 2: Daily Pay (Worker Amber/Gold Flow)
-                Text(
-                  '₹ $payStr / day',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.peachText,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Row 3: Skills Chips (from API)
+                // Row 2: Skills Chips (from API)
                 if (job.skills.isNotEmpty) ...[
                   Wrap(
                     spacing: 6,
@@ -619,6 +602,7 @@ class MyJobCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

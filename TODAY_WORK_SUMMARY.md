@@ -1,7 +1,7 @@
 # Today's Implementation & Bug Fixes Summary
 
 **Date**: September 28, 2026  
-**Project**: Construction Workforce Recruitment & Site Management Platform (BuildHire)
+**Project**: Construction Workforce Recruitment & Site Management Platform (Flowhire)
 
 ---
 
@@ -87,7 +87,7 @@
 4. **API Base URL Configuration**:
    - Updated `ApiConfig.baseUrl` in `lib/core/api/api_config.dart` to the Render backend endpoint: `https://constructor-backend-bhah.onrender.com/api/v1`.
 5. **Job Seeker Notifications Screen Redesign**:
-   - Overhauled `NotificationsScreen` to harmonize with BuildHire's visual design system (white AppBar, dark text, peach/orange accents, and rounded cards).
+   - Overhauled `NotificationsScreen` to harmonize with Flowhire's visual design system (white AppBar, dark text, peach/orange accents, and rounded cards).
    - Streamlined interface by keeping focus on content category filter chips (*All, Applications, Messages*).
    - Built modern `NotificationCard` with category tags, custom icon colors, and "NEW" pill indicators.
    - Added role-aware direct redirection for all notification types:

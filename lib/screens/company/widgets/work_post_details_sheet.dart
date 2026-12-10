@@ -349,7 +349,7 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                           children: [
                             Expanded(flex: 3, child: Text('Trade', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
                             Expanded(flex: 2, child: Text('Qty', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
-                            Expanded(flex: 3, child: Text('Daily Wage', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
+                            // Expanded(flex: 3, child: Text('Daily Wage', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
                             Expanded(flex: 2, child: Text('Min Exp', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
                           ],
                         ),
@@ -374,7 +374,7 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                             children: [
                               Expanded(flex: 3, child: Text(trade, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.dark))),
                               Expanded(flex: 2, child: Text('$qty workers', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary))),
-                              Expanded(flex: 3, child: Text('₹$wage/day', textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF027A48)))),
+                              // Expanded(flex: 3, child: Text('₹$wage/day', textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF027A48)))),
                               Expanded(flex: 2, child: Text(exp, textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary))),
                             ],
                           ),

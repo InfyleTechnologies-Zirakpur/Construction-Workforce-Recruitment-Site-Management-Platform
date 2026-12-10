@@ -9,7 +9,7 @@ import 'feed_post_options_sheet.dart';
 class FeedPostCard extends StatefulWidget {
   final FeedPost post;
   final String formattedTime;
-  final VoidCallback onLikeToggle;
+  final Future<void> Function() onLikeToggle;
   final VoidCallback onCommentTap;
   final VoidCallback onShareTap;
   final VoidCallback? onEditTap;
@@ -36,7 +36,29 @@ class FeedPostCard extends StatefulWidget {
 
 class _FeedPostCardState extends State<FeedPostCard> {
   bool _isExpanded = false;
+  bool _isLiking = false;
   late final TapGestureRecognizer _toggleRecognizer;
+
+  Future<void> _handleLikeTap() async {
+    if (_isLiking) return;
+    setState(() => _isLiking = true);
+    try {
+      await widget.onLikeToggle();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update like: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLiking = false);
+      }
+    }
+  }
 
   String _getInitials(String authorName, bool isCompanyFlow) {
     if (authorName.length >= 3 && authorName.contains(' ')) {
@@ -93,20 +115,21 @@ class _FeedPostCardState extends State<FeedPostCard> {
     final hasLocation =
         post.location != null && post.location!.trim().isNotEmpty;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x06000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -132,6 +155,8 @@ class _FeedPostCardState extends State<FeedPostCard> {
                                   post.authorAvatarUrl!.trim(),
                                   width: 40,
                                   height: 40,
+                                  cacheWidth: 120,
+                                  cacheHeight: 120,
                                   fit: BoxFit.cover,
                                   headers: const {
                                     'User-Agent':
@@ -263,45 +288,15 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 );
               }
 
-              final linkSpan = TextSpan(
-                text: ' ... View more',
-                style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).primaryColor,
-                ),
-              );
+              final endPos = textPainter
+                  .getPositionForOffset(
+                    Offset(constraints.maxWidth, textPainter.height),
+                  )
+                  .offset
+                  .clamp(0, post.content.length);
 
-              int low = 0;
-              int high = post.content.length;
-              int cutIndex = 0;
-
-              while (low <= high) {
-                final mid = (low + high) ~/ 2;
-                final cleanSub = post.content
-                    .substring(0, mid)
-                    .replaceAll(RegExp(r'\n+$'), '');
-
-                final testSpan = TextSpan(
-                  style: textStyle,
-                  children: [
-                    TextSpan(text: cleanSub),
-                    linkSpan,
-                  ],
-                );
-                final tp = TextPainter(
-                  text: testSpan,
-                  textDirection: Directionality.of(context),
-                  maxLines: 5,
-                )..layout(maxWidth: constraints.maxWidth);
-
-                if (!tp.didExceedMaxLines) {
-                  cutIndex = mid;
-                  low = mid + 1;
-                } else {
-                  high = mid - 1;
-                }
-              }
+              const reserveChars = 18;
+              final cutIndex = (endPos - reserveChars).clamp(0, post.content.length);
 
               String finalSub = post.content
                   .substring(0, cutIndex)
@@ -309,7 +304,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
               if (cutIndex < post.content.length) {
                 final lastSpace = finalSub.lastIndexOf(' ');
                 final lastNewline = finalSub.lastIndexOf('\n');
-                final boundary = lastSpace > lastNewline ? lastSpace : -1;
+                final boundary = lastSpace > lastNewline ? lastSpace : lastNewline;
                 if (boundary != -1 && boundary > finalSub.length - 25) {
                   finalSub = finalSub.substring(0, boundary);
                 }
@@ -395,9 +390,9 @@ class _FeedPostCardState extends State<FeedPostCard> {
           const SizedBox(height: 6),
           Row(
             children: [
-              // Like (Heart HugeIcon without "Like" text)
+              // Like (Heart icon with loader until API responds 200)
               InkWell(
-                onTap: widget.onLikeToggle,
+                onTap: _isLiking ? null : _handleLikeTap,
                 borderRadius: BorderRadius.circular(10),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -407,14 +402,34 @@ class _FeedPostCardState extends State<FeedPostCard> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedFavourite,
-                        color: post.isLiked
-                            ? const Color(0xFFEF4444)
-                            : AppColors.dark,
-                        size: 22.0,
-                        strokeWidth: post.isLiked ? 2.4 : 1.8,
-                      ),
+                      if (_isLiking)
+                        const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Center(
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFFEF4444),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        post.isLiked
+                            ? const Icon(
+                                Icons.favorite_rounded,
+                                color: Color(0xFFEF4444),
+                                size: 22.0,
+                              )
+                            : const HugeIcon(
+                                icon: HugeIcons.strokeRoundedFavourite,
+                                color: AppColors.dark,
+                                size: 22.0,
+                                strokeWidth: 1.8,
+                              ),
                       if (post.likesCount > 0) ...[
                         const SizedBox(width: 6),
                         Text(
@@ -488,17 +503,17 @@ class _FeedPostCardState extends State<FeedPostCard> {
                         size: 22.0,
                         strokeWidth: 1.8,
                       ),
-                      if (post.sharesCount > 0) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '${post.sharesCount}',
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.dark,
-                          ),
-                        ),
-                      ],
+                      // if (post.sharesCount > 0) ...[
+                      //   const SizedBox(width: 6),
+                      //   Text(
+                      //     '${post.sharesCount}',
+                      //     style: const TextStyle(
+                      //       fontSize: 14.5,
+                      //       fontWeight: FontWeight.w600,
+                      //       color: AppColors.dark,
+                      //     ),
+                      //   ),
+                      // ],
                     ],
                   ),
                 ),
@@ -507,6 +522,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
           ),
         ],
       ),
+    ),
     );
   }
 }

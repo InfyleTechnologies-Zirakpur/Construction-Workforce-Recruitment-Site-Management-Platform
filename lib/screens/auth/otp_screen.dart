@@ -171,7 +171,7 @@ class _OtpScreenState extends State<OtpScreen> {
     }
 
     // Name alone is NOT enough (new users have 'Job Seeker').
-    // Mirror backend: synthetic OTP accounts (phone@buildhire.app) need a
+    // Mirror backend: synthetic OTP accounts (phone@Flowhire.app) need a
     // real profile field; real registrations with a real name are complete.
     final hasRealName = validName(candidate['name']?.toString()) ||
         validName(candidate['fullName']?.toString());
@@ -179,7 +179,7 @@ class _OtpScreenState extends State<OtpScreen> {
     final email = (candidate['email']?.toString() ?? '').toLowerCase().trim();
     final phone = (candidate['phone']?.toString() ?? '').trim();
     final isSynthetic =
-        email.endsWith('@buildhire.app') && phone.isNotEmpty && email.startsWith(phone);
+        email.endsWith('@Flowhire.app') && phone.isNotEmpty && email.startsWith(phone);
     if (!isSynthetic && email.isNotEmpty) return true;
     final cityOk = valid(candidate['city']?.toString());
     final skills = candidate['skills'];

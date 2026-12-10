@@ -114,10 +114,21 @@ class _SubcontractorApplySheetState extends State<SubcontractorApplySheet> {
     final workId = widget.workPost['id']?.toString() ?? '';
     final quotedAmount = num.tryParse(_quoteController.text.trim()) ?? 1500000;
 
+    final rawTeam = _teamStrengthController.text.trim();
+    final workersMatch = RegExp(r'\d+').firstMatch(rawTeam);
+    final workersAvailable = workersMatch != null ? int.tryParse(workersMatch.group(0)!) : null;
+    final proposedDurationDays =
+        (widget.workPost['durationDays'] as num?)?.toInt();
+
     final proposalData = {
       'workId': workId,
       'quotedAmount': quotedAmount,
-      'teamStrength': _teamStrengthController.text.trim(),
+      if (proposedDurationDays != null && proposedDurationDays > 0)
+        'proposedDurationDays': proposedDurationDays,
+      if (workersAvailable != null && workersAvailable > 0)
+        'workersAvailable': workersAvailable,
+      'coverNote': _previousWorkController.text.trim(),
+      'teamStrength': rawTeam,
       'previousWork': _previousWorkController.text.trim(),
       'expertise': _selectedExpertise.toList(),
       'mobilizationTimeline': _mobilizationTimeline,

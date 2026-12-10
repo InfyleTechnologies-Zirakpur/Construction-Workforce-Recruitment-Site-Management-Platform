@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../../features/repositories/company_repository.dart';
 import 'company_home_skeleton.dart';
 import 'work_post_card.dart';
@@ -59,7 +60,7 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _posts = List<Map<String, dynamic>>.from(CompanyRepository.defaultWorkPosts);
+          _posts = [];
           _isLoading = false;
         });
       }
@@ -79,13 +80,11 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return Skeletonizer(
+      return SmartSkeleton.custom(
         enabled: true,
-        effect: const ShimmerEffect(
-          baseColor: Color(0xFFE2E8F0),
-          highlightColor: Color(0xFFF8FAFC),
-        ),
-        child: Column(
+        itemCount: 1,
+        spacing: 0,
+        itemBuilder: (_, __) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Bone(

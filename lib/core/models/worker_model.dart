@@ -1,3 +1,47 @@
+class WorkerEducation {
+  final String qualification;
+  final String instituteName;
+  final String yearOfPassing;
+  final String? grade;
+
+  const WorkerEducation({
+    required this.qualification,
+    this.instituteName = '',
+    this.yearOfPassing = '',
+    this.grade,
+  });
+
+  factory WorkerEducation.fromJson(Map<String, dynamic> json) {
+    return WorkerEducation(
+      qualification: json['qualification']?.toString() ??
+          json['degree']?.toString() ??
+          json['title']?.toString() ??
+          json['level']?.toString() ??
+          '',
+      instituteName: json['instituteName']?.toString() ??
+          json['institution']?.toString() ??
+          json['school']?.toString() ??
+          json['board']?.toString() ??
+          '',
+      yearOfPassing: json['yearOfPassing']?.toString() ??
+          json['year']?.toString() ??
+          '',
+      grade: json['percentageOrCgpa']?.toString() ??
+          json['grade']?.toString() ??
+          json['score']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'qualification': qualification,
+      if (instituteName.isNotEmpty) 'instituteName': instituteName,
+      if (yearOfPassing.isNotEmpty) 'yearOfPassing': yearOfPassing,
+      if (grade != null && grade!.isNotEmpty) 'percentageOrCgpa': grade,
+    };
+  }
+}
+
 class WorkerExperience {
   final String company;
   final String role;
@@ -47,7 +91,7 @@ class WorkerProfileModel {
   final String salaryExpectation;
   final List<WorkerExperience> experience;
   final String? email;
-  final List<dynamic> education;
+  final List<WorkerEducation> education;
   final String? profilePhoto;
   final String? resumeUrl;
   final int? experienceYears;
@@ -109,6 +153,17 @@ class WorkerProfileModel {
       }
     }
 
+    final List<WorkerEducation> parsedEdu = [];
+    if (json['education'] is List) {
+      for (final item in json['education'] as List) {
+        if (item is Map) {
+          parsedEdu.add(WorkerEducation.fromJson(Map<String, dynamic>.from(item)));
+        } else if (item is String && item.trim().isNotEmpty) {
+          parsedEdu.add(WorkerEducation(qualification: item.trim()));
+        }
+      }
+    }
+
     final rawDocs = (json['documents'] as List?)
             ?.whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
@@ -127,7 +182,7 @@ class WorkerProfileModel {
       salaryExpectation: json['salaryExpectation']?.toString() ?? '',
       experience: parsedExp,
       email: json['email']?.toString(),
-      education: (json['education'] as List?) ?? const [],
+      education: parsedEdu,
       profilePhoto: rawPhoto,
       resumeUrl: rawResume,
       experienceYears: parseYears(json['experienceYears'] ?? json['totalExperienceYears']),
@@ -153,7 +208,7 @@ class WorkerProfileModel {
       'salaryExpectation': salaryExpectation,
       'experience': experience.map((e) => e.toJson()).toList(),
       if (email != null) 'email': email,
-      'education': education,
+      'education': education.map((e) => e.toJson()).toList(),
       if (profilePhoto != null) 'profilePhoto': profilePhoto,
       if (resumeUrl != null) 'resumeUrl': resumeUrl,
       if (experienceYears != null) 'experienceYears': experienceYears,
@@ -173,7 +228,7 @@ class WorkerProfileModel {
       'experience': experience.map((e) => e.toJson()).toList(),
       if (email != null && email!.isNotEmpty) 'email': email,
       if (resumeUrl != null && resumeUrl!.isNotEmpty) 'resumeUrl': resumeUrl,
-      'education': education,
+      'education': education.map((e) => e.toJson()).toList(),
       if (fullName.isNotEmpty) 'name': fullName,
     };
   }

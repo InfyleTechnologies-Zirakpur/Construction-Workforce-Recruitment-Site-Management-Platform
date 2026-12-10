@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/api/api_client.dart';
 import '../../core/models/models.dart';
 import '../repositories/company_repository.dart';
 import '../repositories/worker_repository.dart';
@@ -29,85 +30,110 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
 
   FeedCubit([WorkerRepository? repo])
       : _repo = repo ?? WorkerRepository(),
-        super(Loaded(List.unmodifiable(defaultFeedPosts))) {
-    _posts = List<FeedPost>.from(defaultFeedPosts);
-    load();
-  }
+        super(const Idle());
 
   final WorkerRepository _repo;
 
-  List<FeedPost> _posts = List<FeedPost>.from(defaultFeedPosts);
+  List<FeedPost> _posts = [];
+  final Set<String> _likingPostIds = {};
+
+  void reset() {
+    _posts = [];
+    emit(const Idle());
+  }
+
+  Future<List<FeedPost>> _enrichPosts(List<FeedPost> items) async {
+    const storage = FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    );
+    final token = ApiClient.accessToken ?? await storage.read(key: 'accessToken');
+    final role = (await storage.read(key: 'role'))?.trim().toLowerCase();
+    final isEmployer = role == 'company' || role == 'subcontractor';
+
+    var savedCompName = await storage.read(key: 'companyName');
+    if (isEmployer &&
+        token != null &&
+        token.isNotEmpty &&
+        !ApiClient.isLoggingOut &&
+        (savedCompName == null || savedCompName.trim().isEmpty)) {
+      try {
+        final comp = await CompanyRepository().getMyCompanyProfile();
+        if (comp != null) {
+          final fresh =
+              (comp['name'] ?? comp['companyName'] ?? comp['businessName'])?.toString();
+          if (fresh != null && fresh.trim().isNotEmpty) {
+            savedCompName = fresh.trim();
+            await storage.write(key: 'companyName', value: savedCompName);
+          }
+        }
+      } catch (_) {}
+    }
+
+    return items.map((p) {
+      bool myPost = p.isMyPost;
+      String effectiveName = p.authorName;
+
+      if (savedCompName != null && savedCompName.isNotEmpty) {
+        if (effectiveName.isNotEmpty &&
+            effectiveName.trim().toLowerCase() == savedCompName.trim().toLowerCase()) {
+          myPost = true;
+        }
+        if (myPost &&
+            (effectiveName.isEmpty ||
+                effectiveName == 'Verified Partner' ||
+                effectiveName == 'Verified Profile')) {
+          effectiveName = savedCompName;
+        }
+      }
+
+      if (myPost &&
+          (effectiveName.isEmpty ||
+              effectiveName == 'Verified Partner' ||
+              effectiveName == 'Verified Profile')) {
+        if (savedCompName != null && savedCompName.isNotEmpty) {
+          effectiveName = savedCompName;
+        }
+      }
+
+      if (effectiveName.isEmpty || effectiveName == 'Verified Profile') {
+        effectiveName = (myPost && savedCompName != null && savedCompName.isNotEmpty)
+            ? savedCompName
+            : (p.authorRole.isNotEmpty ? p.authorRole : 'Company');
+      }
+
+      return p.copyWith(
+        isMyPost: myPost,
+        authorName: effectiveName,
+      );
+    }).toList();
+  }
+
+  Future<void> hydrateFromHomeFeed(List<FeedPost> items) async {
+    if (ApiClient.isLoggingOut) return;
+    final enriched = await _enrichPosts(items);
+    _posts = enriched;
+    emit(Loaded(List.unmodifiable(_posts)));
+  }
 
   Future<void> load({String? search, String? tag, bool refresh = false}) async {
-    if (!refresh && (state is! Loaded || _posts.isEmpty)) {
+    if (ApiClient.isLoggingOut) return;
+    if (!refresh || _posts.isEmpty) {
       emit(const Loading());
     }
 
     try {
       final res = await _repo.fetchPosts(page: 1, limit: 50, search: search, tag: tag);
       final items = res['items'] as List<FeedPost>? ?? [];
-
-      const storage = FlutterSecureStorage(
-        aOptions: AndroidOptions(encryptedSharedPreferences: true),
-      );
-      var savedCompName = await storage.read(key: 'companyName');
-      if (savedCompName == null || savedCompName.trim().isEmpty) {
-        try {
-          final comp = await CompanyRepository().getMyCompanyProfile();
-          if (comp != null) {
-            final fresh = (comp['name'] ?? comp['companyName'] ?? comp['businessName'])?.toString();
-            if (fresh != null && fresh.trim().isNotEmpty) {
-              savedCompName = fresh.trim();
-              await storage.write(key: 'companyName', value: savedCompName);
-            }
-          }
-        } catch (_) {}
-      }
-
-      final enriched = items.map((p) {
-        bool myPost = p.isMyPost;
-        String effectiveName = p.authorName;
-
-        if (savedCompName != null && savedCompName.isNotEmpty) {
-          if (effectiveName.isNotEmpty && effectiveName.trim().toLowerCase() == savedCompName.trim().toLowerCase()) {
-            myPost = true;
-          }
-          if (myPost && (effectiveName.isEmpty || effectiveName == 'Verified Partner' || effectiveName == 'Verified Profile')) {
-            effectiveName = savedCompName;
-          }
-        }
-
-        if (myPost && (effectiveName.isEmpty || effectiveName == 'Verified Partner' || effectiveName == 'Verified Profile')) {
-          if (savedCompName != null && savedCompName.isNotEmpty) {
-            effectiveName = savedCompName;
-          }
-        }
-
-        if (effectiveName.isEmpty || effectiveName == 'Verified Profile') {
-          effectiveName = (myPost && savedCompName != null && savedCompName.isNotEmpty)
-              ? savedCompName
-              : (p.authorRole.isNotEmpty ? p.authorRole : 'Company');
-        }
-
-        return p.copyWith(
-          isMyPost: myPost,
-          authorName: effectiveName,
-        );
-      }).toList();
-
-      if (enriched.isEmpty && (search == null || search.isEmpty) && (tag == null || tag.isEmpty)) {
-        _posts = List<FeedPost>.from(defaultFeedPosts);
-      } else {
-        _posts = enriched;
-      }
+      _posts = await _enrichPosts(items);
       emit(Loaded(List.unmodifiable(_posts)));
     } catch (e) {
       // ignore: avoid_print
       print('⚠️ [FeedCubit] Network fetch failed: $e');
-      if (_posts.isEmpty) {
-        _posts = List<FeedPost>.from(defaultFeedPosts);
+      if (_posts.isNotEmpty) {
+        emit(Loaded(List.unmodifiable(_posts)));
+      } else {
+        emit(Failed(e.toString()));
       }
-      emit(Loaded(List.unmodifiable(_posts)));
     }
   }
 
@@ -205,29 +231,33 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
   }
 
   Future<void> toggleLike(String postId) async {
+    if (_likingPostIds.contains(postId)) return;
     final index = _posts.indexWhere((p) => p.id == postId);
     if (index == -1) return;
 
-    final current = _posts[index];
-    final newIsLiked = !current.isLiked;
-    final newCount = newIsLiked ? current.likesCount + 1 : (current.likesCount > 0 ? current.likesCount - 1 : 0);
-
-    _posts[index] = current.copyWith(
-      isLiked: newIsLiked,
-      likesCount: newCount,
-    );
-    emit(Loaded(List.unmodifiable(_posts)));
+    final previous = _posts[index];
+    _likingPostIds.add(postId);
 
     try {
       final res = await _repo.toggleLikePost(postId);
-      _posts[index] = _posts[index].copyWith(
-        isLiked: res['isLiked'] as bool? ?? newIsLiked,
-        likesCount: res['likesCount'] as int? ?? newCount,
-      );
-      emit(Loaded(List.unmodifiable(_posts)));
+      final latestIdx = _posts.indexWhere((p) => p.id == postId);
+      if (latestIdx != -1) {
+        final fallbackLiked = !previous.isLiked;
+        final fallbackCount = fallbackLiked
+            ? previous.likesCount + 1
+            : (previous.likesCount > 0 ? previous.likesCount - 1 : 0);
+        _posts[latestIdx] = _posts[latestIdx].copyWith(
+          isLiked: res['isLiked'] as bool? ?? fallbackLiked,
+          likesCount: res['likesCount'] as int? ?? fallbackCount,
+        );
+        emit(Loaded(List.unmodifiable(_posts)));
+      }
     } catch (e) {
       // ignore: avoid_print
       print('⚠️ [FeedCubit] toggleLike API error: $e');
+      rethrow;
+    } finally {
+      _likingPostIds.remove(postId);
     }
   }
 
@@ -235,26 +265,35 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
     final index = _posts.indexWhere((p) => p.id == postId);
     if (index == -1) return;
 
-    final current = _posts[index];
-    _posts[index] = current.copyWith(
-      sharesCount: current.sharesCount + 1,
+    final previous = _posts[index];
+    _posts[index] = previous.copyWith(
+      sharesCount: previous.sharesCount + 1,
     );
     emit(Loaded(List.unmodifiable(_posts)));
 
     try {
       final newShares = await _repo.sharePost(postId);
-      _posts[index] = _posts[index].copyWith(sharesCount: newShares);
-      emit(Loaded(List.unmodifiable(_posts)));
+      final latestIdx = _posts.indexWhere((p) => p.id == postId);
+      if (latestIdx != -1) {
+        _posts[latestIdx] = _posts[latestIdx].copyWith(sharesCount: newShares);
+        emit(Loaded(List.unmodifiable(_posts)));
+      }
     } catch (e) {
       // ignore: avoid_print
       print('⚠️ [FeedCubit] incrementShare API error: $e');
+      final revertIdx = _posts.indexWhere((p) => p.id == postId);
+      if (revertIdx != -1) {
+        _posts[revertIdx] = previous;
+        emit(Loaded(List.unmodifiable(_posts)));
+      }
     }
   }
 
   Future<List<PostComment>> fetchComments(String postId) async {
     try {
-      final res = await _repo.fetchComments(postId, page: 1, limit: 50);
+      final res = await _repo.fetchComments(postId, page: 1, limit: 100);
       final items = res['items'] as List<PostComment>? ?? [];
+      final total = (res['total'] as int?) ?? items.length;
 
       const storage = FlutterSecureStorage(
         aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -272,16 +311,25 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
                   : (role == 'company' || role == 'subcontractor' ? 'Sub Contractor' : 'Me')));
 
       final enriched = items.map((c) {
-        String effectiveName = c.authorName;
-        if (c.isMine || effectiveName.isEmpty || effectiveName == 'User Comment' || effectiveName == 'Verified User' || effectiveName == 'You' || effectiveName == 'Me') {
-          if (c.isMine) {
-            effectiveName = resolvedUser;
-          } else if (effectiveName.isEmpty) {
-            effectiveName = 'Verified User';
-          }
+        var effectiveName = c.authorName.trim();
+        if (effectiveName.isEmpty ||
+            effectiveName == 'User Comment' ||
+            effectiveName == 'Verified User' ||
+            effectiveName == 'You' ||
+            effectiveName == 'Me') {
+          effectiveName = c.isMine ? resolvedUser : 'Community Member';
         }
         return c.copyWith(authorName: effectiveName);
       }).toList();
+
+      final idx = _posts.indexWhere((p) => p.id == postId);
+      if (idx != -1) {
+        _posts[idx] = _posts[idx].copyWith(
+          comments: enriched,
+          commentsCount: total,
+        );
+        emit(Loaded(List.unmodifiable(_posts)));
+      }
 
       return enriched;
     } catch (e) {
@@ -293,7 +341,7 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
     }
   }
 
-  Future<void> addComment(
+  Future<PostComment?> addComment(
     String postId, {
     required String text,
     String? parentCommentId,
@@ -301,56 +349,55 @@ class FeedCubit extends Cubit<LoadState<List<FeedPost>>> {
     String? authorRole,
   }) async {
     final index = _posts.indexWhere((p) => p.id == postId);
-    if (index == -1) return;
+    if (index == -1) return null;
 
-    final currentPost = _posts[index];
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
 
-    PostComment? networkComment;
-    try {
-      networkComment = await _repo.addComment(postId, text);
-    } catch (e) {
-      // ignore: avoid_print
-      print('⚠️ [FeedCubit] addComment API error: $e');
-    }
+    final result = await _repo.addCommentWithCount(postId, trimmed);
+    final networkComment = result['comment'] as PostComment;
+    final serverCount = result['commentsCount'] as int?;
 
-    final finalAuthorName = (authorName != null && authorName.trim().isNotEmpty)
-        ? authorName.trim()
-        : (networkComment?.authorName.isNotEmpty == true ? networkComment!.authorName : 'Company');
+    final effectiveName = networkComment.authorName.trim().isNotEmpty
+        ? networkComment.authorName.trim()
+        : ((authorName != null && authorName.trim().isNotEmpty)
+            ? authorName.trim()
+            : 'Member');
 
-    final newComment = (networkComment ??
-        PostComment(
-          id: 'c_${DateTime.now().millisecondsSinceEpoch}',
-          authorName: finalAuthorName,
-          authorRole: (authorRole != null && authorRole.trim().isNotEmpty) ? authorRole.trim() : 'Hiring Employer',
-          text: text.trim(),
-          createdAt: DateTime.now(),
-          isMine: true,
-          replies: const [],
-        )).copyWith(
-          authorName: finalAuthorName,
-          isMine: true,
-        );
-
-    final updatedComments = List<PostComment>.from(currentPost.comments);
-
-    if (parentCommentId == null) {
-      updatedComments.add(newComment);
-    } else {
-      final parentIdx = updatedComments.indexWhere((c) => c.id == parentCommentId);
-      if (parentIdx != -1) {
-        final parent = updatedComments[parentIdx];
-        final updatedReplies = List<PostComment>.from(parent.replies)..add(newComment);
-        updatedComments[parentIdx] = parent.copyWith(replies: updatedReplies);
-      } else {
-        updatedComments.add(newComment);
-      }
-    }
-
-    _posts[index] = currentPost.copyWith(
-      comments: updatedComments,
-      commentsCount: currentPost.commentsCount + 1,
+    final newComment = networkComment.copyWith(
+      authorName: effectiveName,
+      isMine: true,
     );
 
-    emit(Loaded(List.unmodifiable(_posts)));
+    final latestIdx = _posts.indexWhere((p) => p.id == postId);
+    if (latestIdx != -1) {
+      final currentPost = _posts[latestIdx];
+      final updatedComments = [
+        newComment,
+        ...currentPost.comments.where((c) => c.id != newComment.id),
+      ];
+      _posts[latestIdx] = currentPost.copyWith(
+        comments: updatedComments,
+        commentsCount: serverCount ?? (currentPost.commentsCount + 1),
+      );
+      emit(Loaded(List.unmodifiable(_posts)));
+    }
+    return newComment;
+  }
+
+  Future<void> deleteComment(String postId, String commentId) async {
+    final serverCount = await _repo.deleteComment(postId, commentId);
+    final idx = _posts.indexWhere((p) => p.id == postId);
+    if (idx != -1) {
+      final current = _posts[idx];
+      final remaining =
+          current.comments.where((c) => c.id != commentId).toList();
+      _posts[idx] = current.copyWith(
+        comments: remaining,
+        commentsCount:
+            serverCount ?? (current.commentsCount > 0 ? current.commentsCount - 1 : 0),
+      );
+      emit(Loaded(List.unmodifiable(_posts)));
+    }
   }
 }

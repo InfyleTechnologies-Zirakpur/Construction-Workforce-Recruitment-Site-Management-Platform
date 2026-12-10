@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/construction_skills.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../features/bloc/worker_blocs.dart';
 import 'company_login_screen.dart';
 import 'job_seeker_otp_screen.dart';
@@ -145,9 +146,8 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
     String activeCategoryKey = 'all';
     String searchQuery = '';
 
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -307,18 +307,101 @@ class _JobSeekerRegisterScreenState extends State<JobSeekerRegisterScreen> {
                     const SizedBox(height: 12),
                     ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(ctx).size.height * 0.42,
+                        maxHeight: MediaQuery.sizeOf(ctx).height * 0.42,
                       ),
                       child: filteredOptions.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 24),
-                              child: Center(
-                                child: Text(
-                                  'No matching skills found',
-                                  style: TextStyle(color: Color(0xFF64748B)),
-                                ),
-                              ),
-                            )
+                          ? (searchQuery.trim().isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 24),
+                                  child: Center(
+                                    child: Text(
+                                      'No matching skills found',
+                                      style: TextStyle(color: Color(0xFF64748B)),
+                                    ),
+                                  ),
+                                )
+                              : Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () {
+                                      final raw = searchQuery.trim();
+                                      if (raw.isEmpty) return;
+                                      final custom = raw.length > 1
+                                          ? '${raw[0].toUpperCase()}${raw.substring(1)}'
+                                          : raw.toUpperCase();
+                                      if (tempSelected.any((s) => s.toLowerCase() == custom.toLowerCase())) {
+                                        setModalState(() => searchQuery = '');
+                                        return;
+                                      }
+                                      if (tempSelected.length >= 4) {
+                                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Maximum 4 skills can be selected.'),
+                                            backgroundColor: Color(0xFFDC2626),
+                                            duration: Duration(seconds: 2),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      setModalState(() {
+                                        tempSelected.add(custom);
+                                        searchQuery = '';
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.peachBackground,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: AppColors.primary, width: 1.4),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 38,
+                                            height: 38,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  searchQuery.trim(),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 15,
+                                                    color: Color(0xFF1E2A38),
+                                                  ),
+                                                ),
+                                                const Text(
+                                                  'Add this skill',
+                                                  style: TextStyle(
+                                                    color: AppColors.primary,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 18),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ))
                           : ListView.separated(
                         shrinkWrap: true,
                         physics: const BouncingScrollPhysics(),

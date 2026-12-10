@@ -110,13 +110,21 @@ class ApplyJobHeaderCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                _buildHighlightCol('₹${job.dailyPay}/day', 'Daily Pay', AppColors.primary),
-                Container(width: 1, height: 32, color: AppColors.border),
-                _buildHighlightCol(job.location.isNotEmpty ? job.location : 'Site', 'Location', AppColors.textSecondary),
+                _buildHighlightCol(
+                  job.location.isNotEmpty ? job.location : 'Site',
+                  'Location',
+                  AppColors.primary,
+                ),
                 Container(width: 1, height: 32, color: AppColors.border),
                 _buildHighlightCol(
                   job.projectType.isNotEmpty ? job.projectType : 'Full time',
                   'Work Type',
+                  AppColors.textSecondary,
+                ),
+                Container(width: 1, height: 32, color: AppColors.border),
+                _buildHighlightCol(
+                  job.experienceLevel.isNotEmpty ? job.experienceLevel : 'Any',
+                  'Experience',
                   AppColors.textSecondary,
                 ),
               ],

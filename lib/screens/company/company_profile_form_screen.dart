@@ -13,6 +13,7 @@ class CompanyProfileFormScreen extends StatefulWidget {
   final Map<String, dynamic>? profile;
   final bool isInitialSetup;
   final String? initialEmail;
+  final String? initialPhone;
   final String? initialName;
 
   const CompanyProfileFormScreen({
@@ -20,6 +21,7 @@ class CompanyProfileFormScreen extends StatefulWidget {
     this.profile,
     this.isInitialSetup = false,
     this.initialEmail,
+    this.initialPhone,
     this.initialName,
   });
   @override
@@ -78,7 +80,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
 
     _name = TextEditingController(text: p['name']?.toString() ?? widget.initialName ?? '');
     _contactEmail = TextEditingController(text: p['contactEmail']?.toString() ?? widget.initialEmail ?? '');
-    _contactPhone = TextEditingController(text: p['contactPhone']?.toString() ?? '');
+    _contactPhone = TextEditingController(text: p['contactPhone']?.toString() ?? widget.initialPhone ?? '');
     _alternatePhone = TextEditingController(text: p['alternatePhone']?.toString() ?? '');
     _registrationNumber = TextEditingController(text: p['registrationNumber']?.toString() ?? '');
     _gstNumber = TextEditingController(text: p['gstNumber']?.toString() ?? '');
@@ -142,9 +144,9 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
           if (_gstNumber.text.isEmpty && prof['gstNumber'] != null) {
             _gstNumber.text = prof['gstNumber'].toString();
           }
-          if (_website.text.isEmpty && prof['website'] != null) {
-            _website.text = prof['website'].toString();
-          }
+          // if (_website.text.isEmpty && prof['website'] != null) {
+          //   _website.text = prof['website'].toString();
+          // }
           if (_businessType == null && prof['businessType'] != null) {
             _businessType = prof['businessType'].toString();
           }
@@ -212,7 +214,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
       if (_registrationNumber.text.trim().isNotEmpty) 'registrationNumber': _registrationNumber.text.trim(),
       if (_gstNumber.text.trim().isNotEmpty) 'gstNumber': _gstNumber.text.trim(),
       if (_panNumber.text.trim().isNotEmpty) 'panNumber': _panNumber.text.trim(),
-      if (_website.text.trim().isNotEmpty) 'website': _website.text.trim(),
+      // if (_website.text.trim().isNotEmpty) 'website': _website.text.trim(),
       if (_address.text.trim().isNotEmpty) 'address': _address.text.trim(),
       if (_city.text.trim().isNotEmpty) 'city': _city.text.trim(),
       if (_state.text.trim().isNotEmpty) 'state': _state.text.trim(),
@@ -476,12 +478,12 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                     ),
                   ],
                 ),
-                SizedBox(height: context.h(12)),
-                TextFormField(
-                  controller: _website,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Website URL', hintText: 'https://company.com'),
-                ),
+                // SizedBox(height: context.h(12)),
+                // TextFormField(
+                //   controller: _website,
+                //   keyboardType: TextInputType.url,
+                //   decoration: const InputDecoration(labelText: 'Website URL', hintText: 'https://company.com'),
+                // ),
 
                 SizedBox(height: context.h(20)),
                 // Structure & Scope

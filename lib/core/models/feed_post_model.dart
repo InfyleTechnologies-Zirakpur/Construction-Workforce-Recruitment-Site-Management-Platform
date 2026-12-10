@@ -84,7 +84,9 @@ class PostComment {
         json['authorAvatarUrl']?.toString();
 
     final rawDate = json['createdAt']?.toString();
-    final parsedDate = rawDate != null ? DateTime.tryParse(rawDate) ?? DateTime.now() : DateTime.now();
+    final parsedDate =
+        (rawDate != null ? DateTime.tryParse(rawDate) : null)?.toLocal() ??
+        DateTime.now();
 
     return PostComment(
       id: json['id']?.toString() ?? '',
@@ -259,9 +261,11 @@ class FeedPost {
       content: description,
       location: json['location']?.toString(),
       taggedTitle: title,
-      createdAt: json['createdAt'] != null
-          ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: (json['createdAt'] != null
+              ? DateTime.tryParse(json['createdAt'].toString())
+              : null)
+          ?.toLocal() ??
+          DateTime.now(),
       isMyPost: isMyPost,
       likesCount: (json['likesCount'] as num?)?.toInt() ?? 0,
       commentsCount: (json['commentsCount'] as num?)?.toInt() ?? 0,

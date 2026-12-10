@@ -106,14 +106,19 @@ class _JobSeekerPasswordScreenState extends State<JobSeekerPasswordScreen> {
       }
 
       final accessToken = authResult['accessToken']?.toString() ??
+          (authResult['data'] is Map
+              ? authResult['data']['accessToken']?.toString()
+              : null) ??
           widget.authData?['accessToken']?.toString();
       final refreshToken = authResult['refreshToken']?.toString() ??
+          (authResult['data'] is Map
+              ? authResult['data']['refreshToken']?.toString()
+              : null) ??
           widget.authData?['refreshToken']?.toString();
 
-      // Immediately configure ApiClient Authorization header
+      // Immediately configure ApiClient Authorization header & reset logout flags
       if (accessToken != null && accessToken.isNotEmpty) {
-        ApiClient.accessToken = accessToken;
-        ApiClient.instance.dio.options.headers['Authorization'] = 'Bearer $accessToken';
+        ApiClient.setAuthToken(accessToken);
       }
 
       // Persist session data to secure storage (both with encryptedSharedPreferences and plain fallback)
@@ -311,7 +316,7 @@ class _JobSeekerPasswordScreenState extends State<JobSeekerPasswordScreen> {
                                     ),
                                     SizedBox(height: context.h(6)),
                                     Text(
-                                      'Create a password to easily log into BuildHire anytime.',
+                                      'Create a password to easily log into Flowhire anytime.',
                                       style: TextStyle(
                                         fontSize: context.sp(14),
                                         color: Colors.white.withOpacity(0.85),

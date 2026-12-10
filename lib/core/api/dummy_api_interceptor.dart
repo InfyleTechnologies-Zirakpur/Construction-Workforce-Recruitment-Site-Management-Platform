@@ -521,8 +521,14 @@ class DummyApiInterceptor extends Interceptor {
       data = {'success': true, 'data': newApp, 'message': 'Proposal submitted successfully'};
     } else if (path == '/tenders/applications/mine' && method == 'GET') {
       data = _tenderApplications;
-    } else if (path == '/tenders/awarded/mine' && method == 'GET') {
-      data = _awardedTenders;
+    } else if ((path == '/tenders/awarded' || path == '/tenders/awarded/mine') && method == 'GET') {
+      data = {
+        'data': _awardedTenders,
+        'items': _awardedTenders,
+        'page': 1,
+        'limit': 20,
+        'total': _awardedTenders.length,
+      };
     } else if (path.startsWith('/tenders/applications/') && path.endsWith('/withdraw') && method == 'POST') {
       final appId = path.split('/')[3];
       for (final a in _tenderApplications) {

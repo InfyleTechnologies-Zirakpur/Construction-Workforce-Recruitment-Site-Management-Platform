@@ -84,8 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
         throw Exception('Login failed. Please check your phone number and password.');
       }
 
-      ApiClient.accessToken = accessToken;
-      ApiClient.instance.dio.options.headers['Authorization'] = 'Bearer $accessToken';
+      ApiClient.setAuthToken(accessToken);
 
       const storageEncrypted = FlutterSecureStorage(
         aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -364,7 +363,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               // PHONE NUMBER BLANK (NO COUNTRY CODE)
                               TextFormField(
                                 controller: _contactController,
-                                keyboardType: TextInputType.text,
+                                keyboardType: TextInputType.number,
                                 maxLength: 10,
                                 style: const TextStyle(
                                   fontSize: 16,

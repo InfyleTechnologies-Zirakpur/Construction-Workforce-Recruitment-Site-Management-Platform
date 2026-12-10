@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
@@ -15,6 +15,8 @@ import '../company/company_profile_screen.dart';
 import '../company/widgets/company_app_bar.dart';
 import '../company/widgets/company_home_skeleton.dart';
 import '../company/widgets/work_post_card.dart';
+import '../home/widgets/home_job_card.dart';
+import '../home/widgets/job_details_sheet.dart';
 import '../profile/worker_profile_screen.dart';
 import 'create_feed_screen.dart';
 import 'widgets/feed_comments_sheet.dart';
@@ -34,6 +36,8 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> {
   // 0 = All Updates, 1 = Work Packages, 2 = Community, 3 = My Posts
   int _selectedFilter = 0;
+  // 0 = All Updates, 1 = Jobs, 2 = Posts (for Job Seeker Home Feed)
+  int _workerFilter = 0;
 
   int _activeJobs = 0;
   int _newJobsToday = 0;
@@ -41,9 +45,14 @@ class _FeedScreenState extends State<FeedScreen> {
   String? _userAvatarUrl;
   String? _companyName;
 
-  List<Map<String, dynamic>> _workPosts = List<Map<String, dynamic>>.from(CompanyRepository.defaultWorkPosts);
-  bool _loadingWorkPosts = false;
+  List<Map<String, dynamic>> _workPosts = [];
+  List<Map<String, dynamic>> _unifiedFeedItems = [];
+  bool _loadingWorkPosts = true;
   final Set<String> _savedWorkPostIds = {};
+
+  List<Job> _workerJobs = [];
+  List<Map<String, dynamic>> _workerUnifiedFeedItems = [];
+  bool _loadingWorkerFeed = true;
 
   @override
   void initState() {
@@ -54,30 +63,68 @@ class _FeedScreenState extends State<FeedScreen> {
     }
     _loadJobCounts();
     _loadUserProfile();
-    _loadWorkPosts();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<FeedCubit>().load();
-      }
-    });
+    if (_isCompany) {
+      _loadingWorkerFeed = false;
+      _loadCompanyHomeFeed();
+    } else {
+      _loadingWorkPosts = false;
+      _loadWorkerHomeFeed();
+    }
   }
 
-  Future<void> _loadWorkPosts() async {
-    setState(() => _loadingWorkPosts = true);
+  Future<void> _loadWorkerHomeFeed({bool refresh = false}) async {
+    if (!refresh || (_workerJobs.isEmpty && _workerUnifiedFeedItems.isEmpty)) {
+      setState(() => _loadingWorkerFeed = true);
+    }
     try {
-      final posts = await CompanyRepository().getWorkPosts();
+      final homeData = await WorkerRepository().fetchWorkerHomeFeed();
+      final jobs = (homeData['jobs'] as List<Job>?) ?? [];
+      final posts = (homeData['posts'] as List<FeedPost>?) ?? [];
+      final feedItems =
+          (homeData['feedItems'] as List<Map<String, dynamic>>?) ?? [];
+
+      if (mounted) {
+        await context.read<FeedCubit>().hydrateFromHomeFeed(posts);
+      }
       if (mounted) {
         setState(() {
-          _workPosts = posts;
+          _workerJobs = jobs;
+          _workerUnifiedFeedItems = feedItems;
+          _loadingWorkerFeed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadingWorkerFeed = false);
+        context.read<FeedCubit>().load(refresh: refresh);
+      }
+    }
+  }
+
+  Future<void> _loadCompanyHomeFeed({bool refresh = false}) async {
+    if (!refresh || (_workPosts.isEmpty && _unifiedFeedItems.isEmpty)) {
+      setState(() => _loadingWorkPosts = true);
+    }
+    try {
+      final homeData = await CompanyRepository().getHomeFeed();
+      final workPosts = (homeData['workPosts'] as List<Map<String, dynamic>>?) ?? [];
+      final posts = (homeData['posts'] as List<FeedPost>?) ?? [];
+      final feedItems = (homeData['feedItems'] as List<Map<String, dynamic>>?) ?? [];
+
+      if (mounted) {
+        await context.read<FeedCubit>().hydrateFromHomeFeed(posts);
+      }
+      if (mounted) {
+        setState(() {
+          _workPosts = workPosts;
+          _unifiedFeedItems = feedItems;
           _loadingWorkPosts = false;
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _workPosts = List<Map<String, dynamic>>.from(CompanyRepository.defaultWorkPosts);
-          _loadingWorkPosts = false;
-        });
+        setState(() => _loadingWorkPosts = false);
+        context.read<FeedCubit>().load(refresh: refresh);
       }
     }
   }
@@ -220,20 +267,23 @@ class _FeedScreenState extends State<FeedScreen> {
     FeedCommentsSheet.show(context, post, isCompany: _isCompany);
   }
 
-  void _showShareModal(FeedPost post) {
-    context.read<FeedCubit>().incrementShare(post.id);
-
+  Future<void> _showShareModal(FeedPost post) async {
     final String authorPart = post.authorName.trim().isNotEmpty
         ? 'Posted by: ${post.authorName.trim()}\n'
         : '';
     final String shareText =
-        '${post.content}\n\n${authorPart}-- Shared via BuildHire App';
+        '${post.content}\n\n${authorPart}-- Shared via Flowhire App';
 
     try {
-      Share.share(
-        shareText,
-        subject: 'BuildHire Feed Post',
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          text: shareText,
+          subject: 'Flowhire Feed Post',
+        ),
       );
+      if (mounted && result.status != ShareResultStatus.dismissed) {
+        await context.read<FeedCubit>().incrementShare(post.id);
+      }
     } catch (_) {
       if (mounted) {
         FeedShareSheet.show(context, post);
@@ -434,111 +484,305 @@ class _FeedScreenState extends State<FeedScreen> {
             await Future.wait([
               _loadJobCounts(),
               _loadUserProfile(),
+              _loadWorkerHomeFeed(refresh: true),
             ]);
             if (context.mounted) {
-              await context.read<FeedCubit>().load(refresh: true);
+              await context.read<JobsCubit>().load(null, true);
             }
           },
-          child: ListView(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Industry Feed',
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.dark,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'See here whats happening in the market',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Industry Feed',
+                        style: textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.dark,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Latest jobs from companies & subcontractors and community posts',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
 
-              // Feed Highlights Stat Bar
-              FeedStatsBar(
-                activeJobs: _activeJobs,
-                newJobsToday: _newJobsToday,
-                isCompany: false,
-              ),
+                      // Feed Highlights Stat Bar
+                      FeedStatsBar(
+                        activeJobs: _activeJobs,
+                        newJobsToday: _newJobsToday,
+                        isCompany: false,
+                      ),
 
-              // Section Header
-              Text(
-                'Latest Updates',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 20,
-                  color: AppColors.dark,
+                      // Filter Chips (All Updates / Latest Jobs / Posts)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildWorkerFilterChip('All Updates', 0),
+                            const SizedBox(width: 8),
+                            _buildWorkerFilterChip('Jobs (${_workerJobs.length})', 1),
+                            const SizedBox(width: 8),
+                            _buildWorkerFilterChip('Posts', 2),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Section Header
+                      Text(
+                        _workerFilter == 1
+                            ? 'Latest Job Postings'
+                            : (_workerFilter == 2 ? 'Community Posts' : 'Latest Feed'),
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          color: AppColors.dark,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
 
-              // Posts List Section
-              BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
-                builder: (context, state) {
-                  if (state is Idle || state is Loading) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: SmartSkeleton.list(
-                        itemCount: 4,
-                        hasLeading: true,
-                        leadingIsCircle: true,
-                        titleWords: 3,
-                        subtitleWords: 4,
-                        hasMeta: true,
-                        hasTags: true,
-                        tagCount: 2,
-                      ),
-                    );
-                  }
+              // Unified Jobs + Posts List Section
+              BlocBuilder<JobsCubit, LoadState<List<Job>>>(
+                builder: (context, jobsState) {
+                  return BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
+                    builder: (context, feedState) {
+                      final waitingFeed =
+                          _loadingWorkerFeed ||
+                          ((feedState is Idle || feedState is Loading) &&
+                              _workerFilter != 1);
 
-                  if (state is Failed<List<FeedPost>>) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Failed to load feed', style: textTheme.titleMedium),
-                          const SizedBox(height: 8),
-                          ElevatedButton(
-                            onPressed: () => context.read<FeedCubit>().load(),
-                            style: ElevatedButton.styleFrom(backgroundColor: _themePrimary),
-                            child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                      if (waitingFeed &&
+                          _workerJobs.isEmpty &&
+                          _workerUnifiedFeedItems.isEmpty) {
+                        return const SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          sliver: SliverToBoxAdapter(
+                            child: SmartSkeleton.list(
+                              itemCount: 4,
+                              hasLeading: true,
+                              leadingIsCircle: true,
+                              titleWords: 3,
+                              subtitleWords: 4,
+                              hasMeta: true,
+                              hasTags: true,
+                              tagCount: 2,
+                            ),
                           ),
-                        ],
-                      ),
-                    );
-                  }
+                        );
+                      }
 
-                  final loadedList = (state is Loaded<List<FeedPost>>) ? state.data : <FeedPost>[];
-                  final allPosts = loadedList.isNotEmpty ? loadedList : FeedCubit.defaultFeedPosts;
+                      final cubitJobs = (jobsState is Loaded<List<Job>>)
+                          ? jobsState.data
+                          : const <Job>[];
+                      final jobById = <String, Job>{
+                        for (final j in _workerJobs) j.id: j,
+                        for (final j in cubitJobs) j.id: j,
+                      };
+                      final displayJobs = _workerJobs.isNotEmpty
+                          ? _workerJobs.map((j) => jobById[j.id] ?? j).toList()
+                          : cubitJobs;
 
-                  if (allPosts.isEmpty) {
-                    return _buildEmptyState(
-                      textTheme,
-                      'No feed posts available right now',
-                      title: 'No Posts Available',
-                      showCreate: false,
-                    );
-                  }
+                      final allPosts = (feedState is Loaded<List<FeedPost>>)
+                          ? feedState.data
+                          : <FeedPost>[];
+                      final postById = <String, FeedPost>{
+                        for (final p in allPosts) p.id: p,
+                      };
 
-                  return Column(
-                    children: allPosts.map(_buildFeedPost).toList(),
+                      Widget buildJobItem(Job rawJob) {
+                        final liveJob = jobById[rawJob.id] ?? rawJob;
+                        return HomeJobCard(
+                          job: liveJob,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          onTap: () {
+                            showSmoothModalSheet(
+                              context: context,
+                              builder: (_) => JobDetailsSheet(job: liveJob),
+                            );
+                          },
+                          onSaveToggle: () {
+                            if (liveJob.saved) {
+                              context.read<JobsCubit>().unsave(liveJob.id);
+                            } else {
+                              context.read<JobsCubit>().save(liveJob.id);
+                            }
+                            setState(() {
+                              _workerJobs = _workerJobs
+                                  .map((j) => j.id == liveJob.id
+                                      ? j.copyWith(saved: !liveJob.saved)
+                                      : j)
+                                  .toList();
+                            });
+                          },
+                        );
+                      }
+
+                      if (_workerFilter == 1) {
+                        if (displayJobs.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: _buildEmptyState(
+                              textTheme,
+                              'No job postings available right now',
+                              title: 'No Jobs Available',
+                              showCreate: false,
+                            ),
+                          );
+                        }
+                        return SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          sliver: SliverList.builder(
+                            addAutomaticKeepAlives: false,
+                            itemCount: displayJobs.length,
+                            itemBuilder: (_, index) => buildJobItem(displayJobs[index]),
+                          ),
+                        );
+                      }
+
+                      if (_workerFilter == 2) {
+                        if (feedState is Failed<List<FeedPost>> && allPosts.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text('Failed to load posts', style: textTheme.titleMedium),
+                                  const SizedBox(height: 8),
+                                  ElevatedButton(
+                                    onPressed: () => _loadWorkerHomeFeed(refresh: true),
+                                    style: ElevatedButton.styleFrom(backgroundColor: _themePrimary),
+                                    child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+                        if (allPosts.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: _buildEmptyState(
+                              textTheme,
+                              'No community posts available right now',
+                              title: 'No Posts Available',
+                              showCreate: false,
+                            ),
+                          );
+                        }
+                        return SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          sliver: SliverList.builder(
+                            addAutomaticKeepAlives: false,
+                            itemCount: allPosts.length,
+                            itemBuilder: (_, index) => _buildFeedPost(allPosts[index]),
+                          ),
+                        );
+                      }
+
+                      // _workerFilter == 0: Unified newest-first feed (Jobs + Posts)
+                      final widgets = <Widget>[];
+                      final seenPostIds = <String>{};
+                      final seenJobIds = <String>{};
+
+                      final unifiedPostIds = _workerUnifiedFeedItems
+                          .where((e) => e['type'] == 'post' && e['data'] is FeedPost)
+                          .map((e) => (e['data'] as FeedPost).id)
+                          .toSet();
+                      for (final p in allPosts) {
+                        if (!unifiedPostIds.contains(p.id) && seenPostIds.add(p.id)) {
+                          widgets.add(_buildFeedPost(p));
+                        }
+                      }
+
+                      for (final entry in _workerUnifiedFeedItems) {
+                        final type = (entry['type'] ?? '').toString();
+                        final data = entry['data'];
+                        if (type == 'job' && data is Job) {
+                          if (seenJobIds.add(data.id)) {
+                            widgets.add(buildJobItem(data));
+                          }
+                        } else if (type == 'post' && data is FeedPost) {
+                          final livePost = postById[data.id] ?? data;
+                          if (seenPostIds.add(livePost.id)) {
+                            widgets.add(_buildFeedPost(livePost));
+                          }
+                        }
+                      }
+
+                      if (widgets.isEmpty) {
+                        for (final j in displayJobs) {
+                          if (seenJobIds.add(j.id)) widgets.add(buildJobItem(j));
+                        }
+                        for (final p in allPosts) {
+                          if (seenPostIds.add(p.id)) widgets.add(_buildFeedPost(p));
+                        }
+                      }
+
+                      if (widgets.isEmpty) {
+                        return SliverToBoxAdapter(
+                          child: _buildEmptyState(
+                            textTheme,
+                            'No jobs or posts available right now',
+                            title: 'No Updates Yet',
+                            showCreate: false,
+                          ),
+                        );
+                      }
+
+                      return SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        sliver: SliverList.builder(
+                          addAutomaticKeepAlives: false,
+                          itemCount: widgets.length,
+                          itemBuilder: (_, index) => widgets[index],
+                        ),
+                      );
+                    },
                   );
                 },
               ),
-              const SizedBox(height: 60),
+              const SliverToBoxAdapter(child: SizedBox(height: 60)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWorkerFilterChip(String label, int index) {
+    final isSelected = _workerFilter == index;
+    return InkWell(
+      onTap: () => setState(() => _workerFilter = index),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.peachBackground : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? AppColors.peachBorder : const Color(0xFFEAECF0),
+            width: 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected ? AppColors.primary : const Color(0xFF6B7280),
           ),
         ),
       ),
@@ -557,11 +801,8 @@ class _FeedScreenState extends State<FeedScreen> {
             await Future.wait([
               _loadJobCounts(),
               _loadUserProfile(),
-              _loadWorkPosts(),
+              _loadCompanyHomeFeed(refresh: true),
             ]);
-            if (context.mounted) {
-              await context.read<FeedCubit>().load(refresh: true);
-            }
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -589,17 +830,17 @@ class _FeedScreenState extends State<FeedScreen> {
               // Posts List Section
               BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
                 builder: (context, state) {
-                  if (state is Idle || state is Loading) {
-                    if (_selectedFilter == 1 && !_loadingWorkPosts && _workPosts.isNotEmpty) {
-                      // Already loaded work posts, render immediately
+                  final waitingWork = _loadingWorkPosts && _selectedFilter != 2 && _selectedFilter != 3;
+                  final waitingFeed = (state is Idle || state is Loading) && _selectedFilter != 1;
+                  if (waitingWork || waitingFeed) {
+                    if (_selectedFilter == 1 && !_loadingWorkPosts) {
+                      // Work packages finished loading
                     } else {
-                      return Skeletonizer(
+                      return SmartSkeleton.custom(
                         enabled: true,
-                        effect: const ShimmerEffect(
-                          baseColor: Color(0xFFE2E8F0),
-                          highlightColor: Color(0xFFF8FAFC),
-                        ),
-                        child: Column(
+                        itemCount: 1,
+                        spacing: 0,
+                        itemBuilder: (_, __) => Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (_selectedFilter != 2 && _selectedFilter != 3) ...[
@@ -660,8 +901,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     }
                   }
 
-                  final loadedList = (state is Loaded<List<FeedPost>>) ? state.data : <FeedPost>[];
-                  final allPosts = loadedList.isNotEmpty ? loadedList : FeedCubit.defaultFeedPosts;
+                  final allPosts = (state is Loaded<List<FeedPost>>) ? state.data : <FeedPost>[];
 
                   // Filter 1: Work Packages Only
                   if (_selectedFilter == 1) {
@@ -709,7 +949,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     );
                   }
 
-                  // Filter 0: All Updates (Both Work Packages & Community Feed)
+                  // Filter 0: All Updates — unified newest-first feed (latest job/work cards & latest posts first)
                   final showWork = _workPosts.isNotEmpty;
                   final showFeed = allPosts.isNotEmpty;
 
@@ -722,23 +962,64 @@ class _FeedScreenState extends State<FeedScreen> {
                     );
                   }
 
+                  final postById = <String, FeedPost>{
+                    for (final p in allPosts) p.id: p,
+                  };
+                  final seenPostIds = <String>{};
+                  final timelineWidgets = <Widget>[];
+
+                  // Include any newly created local/optimistic posts not yet in _unifiedFeedItems first
+                  final itemPostIds = _unifiedFeedItems
+                      .where((e) => e['type'] == 'post' && e['data'] is FeedPost)
+                      .map((e) => (e['data'] as FeedPost).id)
+                      .toSet();
+                  for (final p in allPosts) {
+                    if (!itemPostIds.contains(p.id) && seenPostIds.add(p.id)) {
+                      timelineWidgets.add(_buildFeedPost(p));
+                    }
+                  }
+
+                  for (final entry in _unifiedFeedItems) {
+                    final type = (entry['type'] ?? '').toString();
+                    final data = entry['data'];
+                    if (type == 'work_post' && data is Map<String, dynamic>) {
+                      final id = (data['id'] ?? '').toString();
+                      final freshWp = _workPosts.firstWhere(
+                        (w) => (w['id'] ?? '').toString() == id,
+                        orElse: () => data,
+                      );
+                      timelineWidgets.add(_buildWorkPostCard(freshWp));
+                    } else if (type == 'post' && data is FeedPost) {
+                      final livePost = postById[data.id];
+                      if (livePost != null && seenPostIds.add(livePost.id)) {
+                        timelineWidgets.add(_buildFeedPost(livePost));
+                      }
+                    }
+                  }
+
+                  if (timelineWidgets.isEmpty) {
+                    timelineWidgets.addAll([
+                      ..._workPosts.map(_buildWorkPostCard),
+                      ...allPosts.map(_buildFeedPost),
+                    ]);
+                  }
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Work Packages Section in All Updates
-                      if (showWork) ...[
-                        Row(
-                          children: [
-                            Icon(Icons.engineering_rounded, size: 18, color: _themePrimary),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Available Work Packages',
-                              style: textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.dark,
-                              ),
+                      Row(
+                        children: [
+                          Icon(Icons.flash_on_rounded, size: 18, color: _themePrimary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Latest Feed',
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.dark,
                             ),
-                            const Spacer(),
+                          ),
+                          const Spacer(),
+                          if (showWork)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
@@ -754,33 +1035,10 @@ class _FeedScreenState extends State<FeedScreen> {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ..._workPosts.map(_buildWorkPostCard),
-                        const SizedBox(height: 10),
-                      ],
-
-                      // Community Posts Section in All Updates
-                      if (showFeed) ...[
-                        if (showWork) ...[
-                          Row(
-                            children: [
-                              Icon(Icons.dynamic_feed_rounded, size: 18, color: _themePrimary),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Community Updates',
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.dark,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
                         ],
-                        ...allPosts.map(_buildFeedPost),
-                      ],
+                      ),
+                      const SizedBox(height: 10),
+                      ...timelineWidgets,
                     ],
                   );
                 },

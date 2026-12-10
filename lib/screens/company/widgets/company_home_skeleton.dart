@@ -364,7 +364,12 @@ class CompanyFeedSkeleton extends StatelessWidget {
 
 /// Mimics the 5-tab company [BottomNavigationBar] (Home, Work, Hiring, Manager, Chat).
 class CompanyBottomNavSkeleton extends StatelessWidget {
-  const CompanyBottomNavSkeleton({super.key});
+  final int itemCount;
+
+  const CompanyBottomNavSkeleton({
+    super.key,
+    this.itemCount = 4,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +389,7 @@ class CompanyBottomNavSkeleton extends StatelessWidget {
             height: 58,
             child: Row(
               children: List.generate(
-                5,
+                itemCount,
                 (index) => Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -416,10 +421,12 @@ class CompanyBottomNavSkeleton extends StatelessWidget {
 /// major UI layout while data initializes.
 class CompanyTabLoadingSkeleton extends StatelessWidget {
   final int tabIndex;
+  final bool isSubcontractor;
 
   const CompanyTabLoadingSkeleton({
     super.key,
     required this.tabIndex,
+    this.isSubcontractor = false,
   });
 
   @override
@@ -428,14 +435,16 @@ class CompanyTabLoadingSkeleton extends StatelessWidget {
       return const CompanyFeedSkeleton(includeGradientHeader: true);
     }
 
+    final effectiveTab = (isSubcontractor && tabIndex == 2) ? 1 : tabIndex;
+
     return Skeletonizer(
       enabled: true,
       effect: _companySkeletonEffect,
       child: ListView(
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
-        children: switch (tabIndex) {
-          // Tab 1: Work (Search + Quick Filter Chips + WorkPostCards)
+        children: switch (effectiveTab) {
+          // Tab 1 (Work) or Tab 2 (Subcontractor Tenders)
           1 => [
             Bone(width: double.infinity, height: 46, borderRadius: BorderRadius.circular(12)),
             const SizedBox(height: 12),
@@ -452,44 +461,9 @@ class CompanyTabLoadingSkeleton extends StatelessWidget {
             const WorkPostCardSkeleton(),
             const WorkPostCardSkeleton(),
           ],
-          // Tab 3: Manager (2x2 Hero Hub Cards + Funnel Rows)
-          3 => [
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Bone.text(width: 130, fontSize: 20),
-                    SizedBox(height: 4),
-                    Bone.text(width: 210, fontSize: 13),
-                  ],
-                ),
-                Bone.circle(size: 26),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(child: Bone(height: 148, borderRadius: BorderRadius.circular(22))),
-                const SizedBox(width: 12),
-                Expanded(child: Bone(height: 148, borderRadius: BorderRadius.circular(22))),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: Bone(height: 148, borderRadius: BorderRadius.circular(22))),
-                const SizedBox(width: 12),
-                Expanded(child: Bone(height: 148, borderRadius: BorderRadius.circular(22))),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Bone(width: double.infinity, height: 68, borderRadius: BorderRadius.circular(14)),
-            const SizedBox(height: 10),
-            Bone(width: double.infinity, height: 68, borderRadius: BorderRadius.circular(14)),
-          ],
-          // Tab 2 (Hiring) / Tab 4 (Chat): Application or Chat Card skeletons
+          // Hidden Manager tab skeleton; Tab 2 (Hiring) / Tab 3 (Chat) fall through below:
+          // 3 => [ ... ],
+          // Tab 2 (Hiring) / Tab 3 (Chat): Application or Chat Card skeletons
           _ => [
             Row(
               children: [

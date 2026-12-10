@@ -72,6 +72,17 @@ class ConstructionSkills {
     'Site Helper',
   ];
 
+  static const List<String> educationCategories = [
+    '8th Pass / Below',
+    '10th Pass (SSC)',
+    '12th Pass (HSC)',
+    'ITI / NCVT Certificate',
+    'Diploma (Civil / Mech / Elec)',
+    'B.Tech / B.E. (Engineering)',
+    'Graduate (B.Sc / B.A / B.Com)',
+    'Safety Cert (NEBOSH / IOSH)',
+  ];
+
   static List<SkillCategory> get categories {
     final m = _rawMap;
     return [

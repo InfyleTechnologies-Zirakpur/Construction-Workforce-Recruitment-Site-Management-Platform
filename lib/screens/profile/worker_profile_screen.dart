@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/services/notification_service.dart';
@@ -159,7 +160,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     final confirm = await AppConfirmDialog.show(
       context,
       title: 'Log Out',
-      message: 'Are you sure you want to log out of BuildHire? You will need to verify your phone number to sign back in.',
+      message: 'Are you sure you want to log out of Flowhire? You will need to verify your phone number to sign back in.',
       confirmLabel: 'Log Out',
       cancelLabel: 'Cancel',
       icon: Icons.logout_rounded,
@@ -167,9 +168,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     );
 
     if (confirm && context.mounted) {
+      ApiClient.isLoggingOut = true;
       final authCubit = context.read<AuthCubit>();
       final profileCubit = context.read<ProfileCubit>();
       final jobsCubit = context.read<JobsCubit>();
+      final feedCubit = context.read<FeedCubit>();
       final dashboardCubit = context.read<DashboardCubit>();
       final messagesCubit = context.read<MessagesCubit>();
       final notificationsCubit = context.read<NotificationsCubit>();
@@ -182,14 +185,19 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
         await NotificationService.instance.handleLogout();
       } catch (_) {}
       try {
-        await authCubit.logout();
-      } catch (_) {}
+        await authCubit.logout(callServerLogout: false);
+      } catch (_) {
+        await ApiClient.clearAllStorage();
+      }
 
       try {
         profileCubit.reset();
       } catch (_) {}
       try {
         jobsCubit.reset();
+      } catch (_) {}
+      try {
+        feedCubit.reset();
       } catch (_) {}
       try {
         dashboardCubit.reset();

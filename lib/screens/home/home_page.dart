@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/construction_skills.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../feed/feed_screen.dart';
@@ -31,6 +32,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late int _navIndex;
+  late final Set<int> _mountedTabs;
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -47,10 +49,19 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _navIndex = widget.initialNavIndex;
+    _mountedTabs = {_navIndex};
     context.read<JobsCubit>().load();
     context.read<NotificationsCubit>().load();
     context.read<ProfileCubit>().load();
     context.read<DashboardCubit>().load();
+  }
+
+  void _selectNavTab(int index) {
+    if (_navIndex == index && _mountedTabs.contains(index)) return;
+    setState(() {
+      _navIndex = index;
+      _mountedTabs.add(index);
+    });
   }
 
   @override
@@ -81,10 +92,8 @@ class _HomePageState extends State<HomePage> {
 
 
   void _showJobDetails(BuildContext context, Job job) {
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => JobDetailsSheet(job: job),
     );
   }
@@ -142,194 +151,208 @@ class _HomePageState extends State<HomePage> {
       child: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () => context.read<JobsCubit>().load(),
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            const SizedBox(height: 12),
-            HomeSearchBar(
-              controller: _searchController,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SearchScreen(
-                      initialQuery: _searchController.text,
-                    ),
-                  ),
-                );
-              },
-              onChanged: (val) => setState(() => _searchQuery = val),
-              onClear: () {
-                _searchController.clear();
-                setState(() => _searchQuery = '');
-              },
-            ),
-            TradeFilterBar(
-              tradeList: _tradeList,
-              selectedTrade: _selectedTrade,
-              onTradeSelected: (trade) =>
-                  setState(() => _selectedTrade = trade),
-            ),
-            const JobsStatsBar(),
-            BlocBuilder<ProfileCubit, LoadState<WorkerProfile>>(
-              builder: (context, profileState) {
-                if (profileState is! Loaded<WorkerProfile>) return const SizedBox.shrink();
-                final profile = profileState.data;
-                final isKycVerified = profile.documents.any((d) {
-                  final t = (d['type'] ?? '').toString().trim().toLowerCase();
-                  return t.startsWith('skill');
-                });
-                if (isKycVerified) return const SizedBox.shrink();
-
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: InkWell(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 12),
+                  HomeSearchBar(
+                    controller: _searchController,
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => CompleteProfileScreen(
-                            phoneNumber: profile.phone,
+                          builder: (_) => SearchScreen(
+                            initialQuery: _searchController.text,
                           ),
                         ),
                       ).then((_) {
                         if (context.mounted) {
-                          context.read<ProfileCubit>().load();
+                          context.read<JobsCubit>().restoreAndRefresh();
                         }
                       });
                     },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: AppColors.peachBackground,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.peachBorder,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.assignment_ind_outlined,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Complete Your Profile',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.dark,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Upload your skill certificate to unlock job applications.',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Complete',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(width: 2),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
                   ),
-                );
-              },
+                  TradeFilterBar(
+                    tradeList: _tradeList,
+                    selectedTrade: _selectedTrade,
+                    onTradeSelected: (trade) =>
+                        setState(() => _selectedTrade = trade),
+                  ),
+                  const JobsStatsBar(),
+                  BlocBuilder<ProfileCubit, LoadState<WorkerProfile>>(
+                    builder: (context, profileState) {
+                      if (profileState is! Loaded<WorkerProfile>) return const SizedBox.shrink();
+                      final profile = profileState.data;
+                      final isKycVerified = profile.documents.any((d) {
+                        final t = (d['type'] ?? '').toString().trim().toLowerCase();
+                        return t.startsWith('skill');
+                      });
+                      if (isKycVerified) return const SizedBox.shrink();
+
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CompleteProfileScreen(
+                                  phoneNumber: profile.phone,
+                                ),
+                              ),
+                            ).then((_) {
+                              if (context.mounted) {
+                                context.read<ProfileCubit>().load();
+                              }
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.peachBackground,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.peachBorder,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.assignment_ind_outlined,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Complete Your Profile',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.dark,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Upload your skill certificate to unlock job applications.',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Complete',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildJobsHeader(context),
+                ],
+              ),
             ),
-            _buildJobsHeader(context),
             BlocBuilder<JobsCubit, LoadState<List<Job>>>(
               builder: (context, state) {
                 if (state is Idle<List<Job>> || state is Loading<List<Job>>) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: SmartSkeleton.list(
-                      itemCount: 4,
-                      hasLeading: false,
-                      titleWords: 2,
-                      subtitleWords: 2,
-                      hasMeta: true,
-                      hasTags: true,
-                      tagCount: 1,
+                  return const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: SmartSkeleton.list(
+                        itemCount: 4,
+                        hasLeading: false,
+                        titleWords: 2,
+                        subtitleWords: 2,
+                        hasMeta: true,
+                        hasTags: true,
+                        tagCount: 1,
+                      ),
                     ),
                   );
                 }
 
                 if (state is Failed<List<Job>>) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 32,
-                    ),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          const Text(
-                            'Unable to load jobs',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.dark,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: () => context.read<JobsCubit>().load(),
-                            child: const Text(
-                              'Retry',
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 32,
+                      ),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Unable to load jobs',
                               style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.dark,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: () => context.read<JobsCubit>().load(),
+                              child: const Text(
+                                'Retry',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -352,75 +375,78 @@ class _HomePageState extends State<HomePage> {
                 }).toList();
 
                 if (jobs.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 36,
-                    ),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.work_off_outlined,
-                            size: 48,
-                            color: AppColors.textMuted,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _selectedTrade == null && query.isEmpty
-                                ? 'No job postings yet'
-                                : 'No matching jobs found',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF344054),
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 36,
+                      ),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.work_off_outlined,
+                              size: 48,
+                              color: AppColors.textMuted,
                             ),
-                          ),
-                          if (_selectedTrade != null || query.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _selectedTrade = null;
-                                  _searchQuery = '';
-                                  _searchController.clear();
-                                });
-                              },
-                              child: const Text(
-                                'Clear filters',
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _selectedTrade == null && query.isEmpty
+                                  ? 'No job postings yet'
+                                  : 'No matching jobs found',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF344054),
                               ),
                             ),
+                            if (_selectedTrade != null || query.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedTrade = null;
+                                    _searchQuery = '';
+                                    _searchController.clear();
+                                  });
+                                },
+                                child: const Text(
+                                  'Clear filters',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   );
                 }
 
-                return Column(
-                  children: jobs
-                      .map(
-                        (j) => HomeJobCard(
-                          job: j,
-                          onTap: () => _showJobDetails(context, j),
-                          onSaveToggle: () {
-                            if (j.saved) {
-                              context.read<JobsCubit>().unsave(j.id);
-                            } else {
-                              context.read<JobsCubit>().save(j.id);
-                            }
-                          },
-                        ),
-                      )
-                      .toList(),
+                return SliverList.builder(
+                  addAutomaticKeepAlives: false,
+                  itemCount: jobs.length,
+                  itemBuilder: (context, index) {
+                    final j = jobs[index];
+                    return HomeJobCard(
+                      job: j,
+                      onTap: () => _showJobDetails(context, j),
+                      onSaveToggle: () {
+                        if (j.saved) {
+                          context.read<JobsCubit>().unsave(j.id);
+                        } else {
+                          context.read<JobsCubit>().save(j.id);
+                        }
+                      },
+                    );
+                  },
                 );
               },
             ),
-            const SizedBox(height: 24),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),
       ),
@@ -435,11 +461,36 @@ class _HomePageState extends State<HomePage> {
         body: IndexedStack(
           index: _navIndex,
           children: [
-            const FeedScreen(isCompany: false),
-            _buildJobsTab(context),
-            MyJobsScreen(onExploreJobs: () => setState(() => _navIndex = 1)),
-            MessagesScreen(onExploreJobs: () => setState(() => _navIndex = 1)),
-            const WorkerProfileScreen(),
+            _mountedTabs.contains(0)
+                ? TickerMode(
+                    enabled: _navIndex == 0,
+                    child: const FeedScreen(isCompany: false),
+                  )
+                : const SizedBox.shrink(),
+            _mountedTabs.contains(1)
+                ? TickerMode(
+                    enabled: _navIndex == 1,
+                    child: _buildJobsTab(context),
+                  )
+                : const SizedBox.shrink(),
+            _mountedTabs.contains(2)
+                ? TickerMode(
+                    enabled: _navIndex == 2,
+                    child: MyJobsScreen(onExploreJobs: () => _selectNavTab(1)),
+                  )
+                : const SizedBox.shrink(),
+            _mountedTabs.contains(3)
+                ? TickerMode(
+                    enabled: _navIndex == 3,
+                    child: MessagesScreen(onExploreJobs: () => _selectNavTab(1)),
+                  )
+                : const SizedBox.shrink(),
+            _mountedTabs.contains(4)
+                ? TickerMode(
+                    enabled: _navIndex == 4,
+                    child: const WorkerProfileScreen(),
+                  )
+                : const SizedBox.shrink(),
           ],
         ),
         bottomNavigationBar: NavigationBarTheme(
@@ -481,7 +532,7 @@ class _HomePageState extends State<HomePage> {
             ),
             child: NavigationBar(
               selectedIndex: _navIndex,
-              onDestinationSelected: (i) => setState(() => _navIndex = i),
+              onDestinationSelected: _selectNavTab,
               height: 64,
               destinations: const [
                 NavigationDestination(
@@ -527,7 +578,7 @@ class _HomePageState extends State<HomePage> {
                     size: 23.0,
                     strokeWidth: 2.5,
                   ),
-                  label: 'My Jobs',
+                  label: 'Saved',
                 ),
                 NavigationDestination(
                   icon: HugeIcon(

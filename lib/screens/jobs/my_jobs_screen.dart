@@ -205,187 +205,195 @@ class _MyJobsScreenState extends State<MyJobsScreen> {
     final content = RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () async => context.read<JobsCubit>().load(),
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'My Jobs',
-                style: textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.dark,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Track saved roles and every application in one place',
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: 15,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Saved Jobs',
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.dark,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Track saved roles and every application in one place',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
 
-          // Search Bar matching Feed Screen & Jobs Screen
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border, width: 1.2),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x06000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
-              decoration: InputDecoration(
-                hintText: 'Search saved or applied jobs...',
-                hintStyle: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 16,
-                ),
-                prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18, color: AppColors.textSecondary),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-              ),
-            ),
-          ),
-
-          // Summary Stats Bar
-          BlocBuilder<JobsCubit, LoadState<List<Job>>>(
-            builder: (context, state) {
-              final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
-              return MyJobsStatsBar(allJobs: allJobs);
-            },
-          ),
-
-          // Filter Segment Bar
-          BlocBuilder<JobsCubit, LoadState<List<Job>>>(
-            builder: (context, state) {
-              final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
-              final savedCount = allJobs.where((j) => j.saved).length;
-              final appliedCount = allJobs.where((j) => j.applied).length;
-
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip('Saved', MyJobsFilter.saved, savedCount),
-                    const SizedBox(width: 8),
-                    _buildFilterChip('Applied', MyJobsFilter.applied, appliedCount),
-                    const SizedBox(width: 8),
-                    _buildFilterChip('Archived', MyJobsFilter.archived, 0),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-
-          // Section Header matching Jobs Header
-          BlocBuilder<JobsCubit, LoadState<List<Job>>>(
-            builder: (context, state) {
-              final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
-              final count = _selectedFilter == MyJobsFilter.applied
-                  ? allJobs.where((j) => j.applied).length
-                  : _selectedFilter == MyJobsFilter.saved
-                      ? allJobs.where((j) => j.saved).length
-                      : 0;
-
-              return Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _selectedFilter == MyJobsFilter.applied
-                          ? 'Your Applications'
-                          : _selectedFilter == MyJobsFilter.saved
-                              ? 'Saved Opportunities'
-                              : 'Archived Jobs',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.dark,
+                  // Search Bar matching Feed Screen & Jobs Screen
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border, width: 1.2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x06000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+                      decoration: InputDecoration(
+                        hintText: 'Search saved or applied jobs...',
+                        hintStyle: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 16,
+                        ),
+                        prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary, size: 20),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 18, color: AppColors.textSecondary),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                       ),
                     ),
-                    if (count > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.peachBackground,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.peachBorder, width: 0.8),
+                  ),
+
+                  // Summary Stats Bar
+                  BlocBuilder<JobsCubit, LoadState<List<Job>>>(
+                    builder: (context, state) {
+                      final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
+                      return MyJobsStatsBar(allJobs: allJobs);
+                    },
+                  ),
+
+                  // Filter Segment Bar
+                  BlocBuilder<JobsCubit, LoadState<List<Job>>>(
+                    builder: (context, state) {
+                      final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
+                      final savedCount = allJobs.where((j) => j.saved).length;
+                      final appliedCount = allJobs.where((j) => j.applied).length;
+
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildFilterChip('Saved', MyJobsFilter.saved, savedCount),
+                            const SizedBox(width: 8),
+                            _buildFilterChip('Applied', MyJobsFilter.applied, appliedCount),
+                            const SizedBox(width: 8),
+                            _buildFilterChip('Archived', MyJobsFilter.archived, 0),
+                          ],
                         ),
-                        child: Text(
-                          '$count ${_selectedFilter == MyJobsFilter.applied ? 'applied' : 'saved'}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.peachText,
-                          ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Section Header matching Jobs Header
+                  BlocBuilder<JobsCubit, LoadState<List<Job>>>(
+                    builder: (context, state) {
+                      final allJobs = state is Loaded<List<Job>> ? state.data : <Job>[];
+                      final count = _selectedFilter == MyJobsFilter.applied
+                          ? allJobs.where((j) => j.applied).length
+                          : _selectedFilter == MyJobsFilter.saved
+                              ? allJobs.where((j) => j.saved).length
+                              : 0;
+
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _selectedFilter == MyJobsFilter.applied
+                                  ? 'Your Applications'
+                                  : _selectedFilter == MyJobsFilter.saved
+                                      ? 'Saved Opportunities'
+                                      : 'Archived Jobs',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.dark,
+                              ),
+                            ),
+                            if (count > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.peachBackground,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppColors.peachBorder, width: 0.8),
+                                ),
+                                child: Text(
+                                  '$count ${_selectedFilter == MyJobsFilter.applied ? 'applied' : 'saved'}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.peachText,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                  ],
-                ),
-              );
-            },
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
 
           // Jobs List Section
           BlocBuilder<JobsCubit, LoadState<List<Job>>>(
             builder: (context, state) {
               if (state is Idle<List<Job>> || state is Loading<List<Job>>) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: SmartSkeleton.list(
-                    itemCount: 4,
-                    hasLeading: false,
-                    titleWords: 3,
-                    subtitleWords: 2,
-                    hasMeta: true,
-                    hasTags: true,
-                    tagCount: 2,
+                return const SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: 32, vertical: 8),
+                  sliver: SliverToBoxAdapter(
+                    child: SmartSkeleton.list(
+                      itemCount: 4,
+                      hasLeading: false,
+                      titleWords: 3,
+                      subtitleWords: 2,
+                      hasMeta: true,
+                      hasTags: true,
+                      tagCount: 2,
+                    ),
                   ),
                 );
               }
 
               if (state is Failed<List<Job>>) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Unable to load your jobs', style: textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                          onPressed: () => context.read<JobsCubit>().load(),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                          child: const Text('Retry', style: TextStyle(color: Colors.white)),
-                        ),
-                      ],
+                return SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Unable to load your jobs', style: textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          ElevatedButton(
+                            onPressed: () => context.read<JobsCubit>().load(),
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                            child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -395,20 +403,23 @@ class _MyJobsScreenState extends State<MyJobsScreen> {
               final jobs = _filter(allJobs);
 
               if (jobs.isEmpty) {
-                return _buildEmptyState(context, textTheme);
+                return SliverToBoxAdapter(child: _buildEmptyState(context, textTheme));
               }
 
-              return Column(
-                children: jobs.map((job) {
-                  return MyJobCard(
-                    job: job,
+              return SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  addAutomaticKeepAlives: false,
+                  itemCount: jobs.length,
+                  itemBuilder: (context, index) => MyJobCard(
+                    job: jobs[index],
                     filter: _selectedFilter,
-                  );
-                }).toList(),
+                  ),
+                ),
               );
             },
           ),
-          const SizedBox(height: 40),
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),
     );

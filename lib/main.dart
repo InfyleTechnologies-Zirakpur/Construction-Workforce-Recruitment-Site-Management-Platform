@@ -30,13 +30,13 @@ Future<void> main() async {
   );
 
   runApp(
-    const BuildHireApp(),
+    const FlowhireApp(),
   );
 }
 
 /// Root App
-class BuildHireApp extends StatelessWidget {
-  const BuildHireApp({super.key});
+class FlowhireApp extends StatelessWidget {
+  const FlowhireApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +54,7 @@ class BuildHireApp extends StatelessWidget {
       ],
       child: MaterialApp(
         navigatorKey: navigatorKey,
-        title: 'BuildHire',
+        title: 'Flowhire',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.build(context),
         color: AppColors.primary,

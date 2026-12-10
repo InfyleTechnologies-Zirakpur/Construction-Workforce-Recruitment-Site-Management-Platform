@@ -473,15 +473,17 @@ class WorkerRepository with WorkerChatRepositoryMixin, WorkerFeedRepositoryMixin
     required List<int> bytes,
     required String filename,
   }) async {
+    final safeName = filename.trim().isEmpty ? 'photo.jpg' : filename.trim();
     final response = await _client.dio.post(
       '/profile/photo',
       data: FormData.fromMap({
         'photo': MultipartFile.fromBytes(
           bytes,
-          filename: filename,
-          contentType: DioMediaType.parse(_mimeForFilename(filename)),
+          filename: safeName,
+          contentType: DioMediaType.parse(_mimeForFilename(safeName)),
         ),
       }),
+      options: Options(contentType: Headers.multipartFormDataContentType),
     );
     final data = response.data['data'];
     if (data is Map && data['profilePhotoUrl'] is String) {
@@ -497,18 +499,20 @@ class WorkerRepository with WorkerChatRepositoryMixin, WorkerFeedRepositoryMixin
     required String filename,
     required String type,
   }) async {
+    final safeName = filename.trim().isEmpty ? 'document.pdf' : filename.trim();
     // ignore: avoid_print
-    print('uploadDocument -> /documents type=$type bytes=${bytes.length}');
+    print('uploadDocument -> /documents type=$type file=$safeName bytes=${bytes.length}');
     final response = await _client.dio.post(
       '/documents',
       data: FormData.fromMap({
         'file': MultipartFile.fromBytes(
           bytes,
-          filename: filename,
-          contentType: DioMediaType.parse(_mimeForFilename(filename)),
+          filename: safeName,
+          contentType: DioMediaType.parse(_mimeForFilename(safeName)),
         ),
         'type': type,
       }),
+      options: Options(contentType: Headers.multipartFormDataContentType),
     );
     // ignore: avoid_print
     print('uploadDocument <- ${response.statusCode} ${response.data}');

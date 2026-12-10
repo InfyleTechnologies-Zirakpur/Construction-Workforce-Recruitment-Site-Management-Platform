@@ -75,7 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
       isLoggedIn = token != null && token.isNotEmpty;
       isCompany = role == 'company' || role == 'subcontractor';
       if (isLoggedIn) {
-        ApiClient.accessToken = token;
+        ApiClient.setAuthToken(token);
         NotificationService.instance.syncDeviceToken();
       }
     } catch (_) {

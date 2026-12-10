@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
+import '../../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../../core/widgets/sheets/report_job_sheet.dart';
 import '../../../features/bloc/worker_blocs.dart';
 import '../../../features/jobs/apply_job_screen.dart';
@@ -36,10 +37,8 @@ class _JobDetailsSheetState extends State<JobDetailsSheet> {
   }
 
   Future<void> _reportJob(BuildContext context) async {
-    final result = await showModalBottomSheet<String>(
+    final result = await showSmoothModalSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => ReportJobSheet(
         jobTitle: widget.job.title,
         company: widget.job.company,
@@ -80,7 +79,7 @@ class _JobDetailsSheetState extends State<JobDetailsSheet> {
     final job = widget.job;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
+      height: MediaQuery.sizeOf(context).height * 0.85,
       decoration: const BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -168,10 +167,11 @@ class _JobDetailsSheetState extends State<JobDetailsSheet> {
                   ),
                   const SizedBox(height: 18),
 
-                  // 2. Daily Wage & Job Type Card (Replica of screenshot)
+                  // 2. Job Type & Openings / Experience Card
                   JobDetailsHighlightCard(
-                    dailyPay: job.dailyPay,
                     projectType: job.projectType,
+                    experienceLevel: job.experienceLevel,
+                    workforceRequired: job.workforceRequired,
                   ),
                   const SizedBox(height: 14),
 
