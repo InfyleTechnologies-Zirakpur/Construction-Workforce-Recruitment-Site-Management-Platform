@@ -22,7 +22,7 @@ class _ReportJobSheetState extends State<ReportJobSheet> {
 
   static const List<String> _commonReasons = [
     'Fraudulent or scam listing',
-    'Incorrect wage or fake daily pay',
+    'Misleading pay or false job details',
     'Fake employer or invalid contact',
     'Harassment or unsafe conditions',
     'Job already filled / inactive',
@@ -39,7 +39,7 @@ class _ReportJobSheetState extends State<ReportJobSheet> {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
       decoration: const BoxDecoration(
         color: AppColors.card,

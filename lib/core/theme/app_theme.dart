@@ -8,10 +8,22 @@ import 'app_text_theme.dart';
 class AppTheme {
   AppTheme._();
 
+  static ThemeData? _cachedDefaultTheme;
+  static double? _lastDefaultWidth;
+
+  static ThemeData? _cachedCompanyTheme;
+  static double? _lastCompanyWidth;
+
   static ThemeData build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (_cachedDefaultTheme != null && _lastDefaultWidth == width) {
+      return _cachedDefaultTheme!;
+    }
+    _lastDefaultWidth = width;
+
     final textTheme = AppTextTheme.build(context, Theme.of(context).textTheme);
 
-    return ThemeData(
+    _cachedDefaultTheme = ThemeData(
       useMaterial3: true,
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.background,
@@ -64,13 +76,20 @@ class AppTheme {
         ),
       ),
     );
+    return _cachedDefaultTheme!;
   }
 
   /// Theme configured for the Company flow with warm amber/yellow palette
   static ThemeData companyTheme(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (_cachedCompanyTheme != null && _lastCompanyWidth == width) {
+      return _cachedCompanyTheme!;
+    }
+    _lastCompanyWidth = width;
+
     final textTheme = AppTextTheme.build(context, Theme.of(context).textTheme);
 
-    return ThemeData(
+    _cachedCompanyTheme = ThemeData(
       useMaterial3: true,
       primaryColor: AppColors.companyPrimary,
       scaffoldBackgroundColor: AppColors.background,
@@ -123,5 +142,6 @@ class AppTheme {
         ),
       ),
     );
+    return _cachedCompanyTheme!;
   }
 }

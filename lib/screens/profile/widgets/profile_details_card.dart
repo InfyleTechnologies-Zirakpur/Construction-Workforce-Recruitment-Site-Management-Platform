@@ -248,6 +248,73 @@ class ProfileDetailsCard extends StatelessWidget {
               ),
             ),
           ],
+          if (profile.education.isNotEmpty) ...[
+            const Divider(height: 16, color: AppColors.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.peachBackground,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.school_outlined,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Education',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        ...profile.education.map((WorkerEducation edu) {
+                          final parts = <String>[
+                            if (edu.qualification.isNotEmpty) edu.qualification,
+                            if (edu.instituteName.isNotEmpty) edu.instituteName,
+                          ];
+                          final baseText = parts.isNotEmpty ? parts.join(' • ') : 'Education';
+                          final yearSuffix = edu.yearOfPassing.isNotEmpty ? ' (${edu.yearOfPassing})' : '';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.circle, size: 6, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '$baseText$yearSuffix',
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.dark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

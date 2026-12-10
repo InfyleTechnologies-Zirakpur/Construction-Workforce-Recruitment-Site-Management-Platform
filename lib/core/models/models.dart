@@ -157,7 +157,7 @@ class WorkerProfile {
   final String? email;
   final List<String> skills;
   final List<WorkerExperience> experience;
-  final List<dynamic> education;
+  final List<WorkerEducation> education;
   final String? profilePhotoUrl;
   final String? resumeUrl;
   final List<Map<String, dynamic>> documents;
@@ -170,6 +170,17 @@ class WorkerProfile {
           parsedExp.add(WorkerExperience.fromJson(Map<String, dynamic>.from(item)));
         } else if (item is String) {
           parsedExp.add(WorkerExperience(company: '', role: item));
+        }
+      }
+    }
+
+    final List<WorkerEducation> parsedEdu = [];
+    if (j['education'] is List) {
+      for (final item in j['education'] as List) {
+        if (item is Map) {
+          parsedEdu.add(WorkerEducation.fromJson(Map<String, dynamic>.from(item)));
+        } else if (item is String && item.trim().isNotEmpty) {
+          parsedEdu.add(WorkerEducation(qualification: item.trim()));
         }
       }
     }
@@ -202,7 +213,7 @@ class WorkerProfile {
       salaryExpectation: j['salaryExpectation']?.toString() ?? '',
       email: j['email']?.toString(),
       experience: parsedExp,
-      education: (j['education'] as List?) ?? const [],
+      education: parsedEdu,
       profilePhotoUrl: j['profilePhotoUrl']?.toString() ?? j['profilePhoto']?.toString() ?? j['photoUrl']?.toString(),
       resumeUrl: resume,
       documents: rawDocs,

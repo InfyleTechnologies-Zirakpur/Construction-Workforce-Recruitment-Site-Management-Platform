@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/dialogs/app_confirm_dialog.dart';
@@ -8,24 +9,27 @@ import '../company_profile_form_screen.dart';
 class CompanyPostJobSheet extends StatefulWidget {
   final Map<String, dynamic>? myProfile;
   final VoidCallback onJobPosted;
+  final Map<String, dynamic>? initialJob;
 
   const CompanyPostJobSheet({
     super.key,
     this.myProfile,
     required this.onJobPosted,
+    this.initialJob,
   });
 
   static Future<void> show(
     BuildContext context, {
     required Map<String, dynamic>? myProfile,
     required VoidCallback onJobPosted,
+    Map<String, dynamic>? initialJob,
   }) async {
-    if (myProfile == null) {
+    if (myProfile == null && initialJob == null) {
       final shouldSetup = await AppConfirmDialog.show(
         context,
-        title: 'Company Profile Required',
+        title: 'Sub Contractor Profile Required',
         message:
-            'You must register your company profile credentials before posting job requirements on the platform.',
+            'You must register your sub contractor profile credentials before posting job requirements on the platform.',
         confirmLabel: 'Setup Profile',
         cancelLabel: 'Cancel',
         icon: Icons.business_rounded,
@@ -62,6 +66,7 @@ class CompanyPostJobSheet extends StatefulWidget {
       builder: (_) => CompanyPostJobSheet(
         myProfile: myProfile,
         onJobPosted: onJobPosted,
+        initialJob: initialJob,
       ),
     );
   }
@@ -96,6 +101,184 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
 
   // Active skill chips list - starts empty with no prefilled suggestions
   final List<String> _skillsList = [];
+
+  bool _isSubcontractor = true;
+  bool _loadingTenders = true;
+  List<Map<String, dynamic>> _tenders = [];
+  String? _selectedTenderId;
+  String _editStatus = 'published';
+
+  bool get _isEditing => widget.initialJob != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillIfEditing();
+    _loadSubcontractorTenders();
+  }
+
+  void _prefillIfEditing() {
+    final job = widget.initialJob;
+    if (job == null) return;
+
+    _title.text = (job['title'] ?? '').toString();
+    final matchedTrade = _tradePresets.where(
+      (t) => t.toLowerCase() == _title.text.trim().toLowerCase(),
+    );
+    if (matchedTrade.isNotEmpty) {
+      _selectedTradePreset = matchedTrade.first;
+    }
+
+    final rawLoc = job['location'];
+    if (rawLoc is String && rawLoc.trim().isNotEmpty) {
+      _location.text = rawLoc.trim();
+    } else if (job['locationDetails'] is Map) {
+      final d = job['locationDetails'] as Map;
+      final parts = [d['city'], d['state']]
+          .where((e) => e != null && e.toString().trim().isNotEmpty)
+          .join(', ');
+      _location.text = parts;
+    }
+
+    final rawPay = job['dailyPay'] ?? job['compensation'];
+    final payNum = num.tryParse(rawPay?.toString() ?? '') ?? 0;
+    if (payNum > 0) {
+      _compensation.text = payNum.toInt().toString();
+    }
+
+    final workers = (job['workforceRequired'] as num?)?.toInt();
+    if (workers != null && workers > 0) {
+      _workersNeeded = workers;
+    }
+
+    final rawSkills = job['skills'];
+    if (rawSkills is List) {
+      for (final s in rawSkills) {
+        final str = s.toString().trim();
+        if (str.isNotEmpty && !_skillsList.contains(str)) {
+          _skillsList.add(str);
+        }
+      }
+    }
+
+    _description.text = (job['description'] ?? '').toString();
+
+    final st = (job['status'] ?? 'published').toString().toLowerCase();
+    _editStatus = st == 'closed' ? 'closed' : 'published';
+
+    _selectedTenderId = (job['tenderId'] ??
+            (job['tender'] is Map ? job['tender']['id'] : null))
+        ?.toString();
+  }
+
+  Future<void> _loadSubcontractorTenders() async {
+    try {
+      const storage = FlutterSecureStorage(
+        aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      );
+      const plain = FlutterSecureStorage();
+      final role = (await storage.read(key: 'role')) ?? (await plain.read(key: 'role'));
+      final isSub = role == null || role.trim().toLowerCase() == 'subcontractor';
+      if (!isSub) {
+        if (mounted) {
+          setState(() {
+            _isSubcontractor = false;
+            _loadingTenders = false;
+          });
+        }
+        return;
+      }
+
+      final results = await Future.wait([
+        _repo.getAwardedTenders().catchError((_) => <Map<String, dynamic>>[]),
+        _repo.getMyTenderApplications().catchError((_) => <Map<String, dynamic>>[]),
+      ]);
+
+      final awarded = results[0];
+      final myApps = results[1];
+      final Map<String, Map<String, dynamic>> byId = {};
+
+      for (final t in awarded) {
+        final id = (t['id'] ?? t['_id'])?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final status = (t['status'] ?? 'awarded').toString().toLowerCase();
+        final site = t['site'] is Map ? Map<String, dynamic>.from(t['site'] as Map) : <String, dynamic>{};
+        final company = t['company'] is Map ? Map<String, dynamic>.from(t['company'] as Map) : <String, dynamic>{};
+        byId[id] = {
+          'id': id,
+          'title': (t['title'] ?? 'Awarded Tender').toString(),
+          'companyName': (company['name'] ?? '').toString(),
+          'siteName': (site['name'] ?? '').toString(),
+          'address': (site['address'] ?? '').toString(),
+          'city': (site['city'] ?? '').toString(),
+          'state': (site['state'] ?? '').toString(),
+          'status': status,
+          'isAwarded': status == 'awarded' || status == 'in_progress',
+        };
+      }
+
+      for (final app in myApps) {
+        final rawTender = app['tender'];
+        final tenderMap = rawTender is Map ? Map<String, dynamic>.from(rawTender) : <String, dynamic>{};
+        final id = (app['tenderId'] ?? tenderMap['id'] ?? tenderMap['_id'])?.toString() ?? '';
+        if (id.isEmpty || byId.containsKey(id)) continue;
+
+        final tenderStatus = (tenderMap['status'] ?? '').toString().toLowerCase();
+        final appStatus = (app['status'] ?? 'pending').toString().toLowerCase();
+        final isAwarded = tenderStatus == 'awarded' || tenderStatus == 'in_progress' || appStatus == 'awarded';
+        final effectiveStatus = isAwarded ? (tenderStatus.isNotEmpty ? tenderStatus : 'awarded') : appStatus;
+        final site = tenderMap['site'] is Map ? Map<String, dynamic>.from(tenderMap['site'] as Map) : <String, dynamic>{};
+        final company = tenderMap['company'] is Map ? Map<String, dynamic>.from(tenderMap['company'] as Map) : <String, dynamic>{};
+
+        byId[id] = {
+          'id': id,
+          'title': (tenderMap['title'] ?? app['tenderTitle'] ?? 'Tender').toString(),
+          'companyName': (company['name'] ?? app['companyName'] ?? '').toString(),
+          'siteName': (site['name'] ?? '').toString(),
+          'address': (site['address'] ?? '').toString(),
+          'city': (site['city'] ?? app['city'] ?? '').toString(),
+          'state': (site['state'] ?? '').toString(),
+          'status': effectiveStatus,
+          'isAwarded': isAwarded,
+        };
+      }
+
+      final merged = byId.values.toList()
+        ..sort((a, b) {
+          final aa = a['isAwarded'] == true ? 0 : 1;
+          final bb = b['isAwarded'] == true ? 0 : 1;
+          return aa.compareTo(bb);
+        });
+
+      final firstAwarded = merged.where((t) => t['isAwarded'] == true).toList();
+      final selected = firstAwarded.isNotEmpty ? firstAwarded.first : null;
+
+      if (mounted) {
+        setState(() {
+          _isSubcontractor = true;
+          _tenders = merged;
+          if (!_isEditing || _selectedTenderId == null || _selectedTenderId!.isEmpty) {
+            _selectedTenderId = selected?['id']?.toString();
+          }
+          _loadingTenders = false;
+          if (!_isEditing && selected != null && _location.text.trim().isEmpty) {
+            final locParts = [
+              selected['siteName'],
+              selected['city'],
+              selected['state'],
+            ].where((e) => e != null && e.toString().trim().isNotEmpty).join(', ');
+            if (locParts.isNotEmpty) {
+              _location.text = locParts;
+            }
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadingTenders = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -198,6 +381,19 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
   }
 
   Future<void> _submit() async {
+    if (!_isEditing &&
+        _isSubcontractor &&
+        (_selectedTenderId == null || _selectedTenderId!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select an approved & awarded tender first.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (_title.text.trim().isEmpty || _location.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -211,31 +407,55 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
 
     setState(() => _isPosting = true);
     try {
-      await _repo.createJob({
+      final desc = _description.text.trim().isNotEmpty
+          ? _description.text.trim()
+          : 'Manpower requirement for ${_title.text.trim()} at ${_location.text.trim()}.';
+
+      final parsedPay = num.tryParse(_compensation.text.trim());
+      final skills = () {
+        final all = List<String>.from(_skillsList);
+        if (_skillInput.text.trim().isNotEmpty) {
+          final extra = _skillInput.text
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty);
+          for (final s in extra) {
+            if (!all.contains(s)) all.add(s);
+          }
+        }
+        return all;
+      }();
+
+      final payload = <String, dynamic>{
+        if (_selectedTenderId != null && _selectedTenderId!.isNotEmpty)
+          'tenderId': _selectedTenderId,
         'title': _title.text.trim(),
         'location': _location.text.trim(),
-        'compensation': num.tryParse(_compensation.text.trim()) ?? 800,
+        if (parsedPay != null && parsedPay > 0) 'compensation': parsedPay,
         'workforceRequired': _workersNeeded,
-        'status': 'published',
-        'skills': () {
-          final all = List<String>.from(_skillsList);
-          if (_skillInput.text.trim().isNotEmpty) {
-            final extra = _skillInput.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
-            for (final s in extra) {
-              if (!all.contains(s)) all.add(s);
-            }
-          }
-          return all;
-        }(),
-        'description': _description.text.trim(),
-      });
+        'status': _isEditing ? _editStatus : 'published',
+        'skills': skills,
+        'description': desc,
+      };
+
+      if (_isEditing) {
+        final jobId =
+            (widget.initialJob!['id'] ?? widget.initialJob!['_id']).toString();
+        await _repo.updateJob(jobId, payload);
+      } else {
+        await _repo.createJob(payload);
+      }
 
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Job requirement published successfully!'),
-            backgroundColor: Color(0xFF16A34A),
+          SnackBar(
+            content: Text(
+              _isEditing
+                  ? 'Job requirement updated successfully!'
+                  : 'Job requirement published successfully!',
+            ),
+            backgroundColor: const Color(0xFF16A34A),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -245,13 +465,13 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
       if (!mounted) return;
       setState(() => _isPosting = false);
       final errStr = e.toString();
-      if (errStr.contains('Company profile not found')) {
+      if (errStr.contains('Company profile not found') || errStr.contains('Sub contractor profile not found')) {
         Navigator.pop(context);
         final shouldSetup = await AppConfirmDialog.show(
           context,
-          title: 'Company Profile Required',
+          title: 'Sub Contractor Profile Required',
           message:
-              'Please complete your company profile details before posting job requirements.',
+              'Please complete your sub contractor profile details before posting job requirements.',
           confirmLabel: 'Setup Profile',
           cancelLabel: 'Cancel',
           icon: Icons.business_rounded,
@@ -276,6 +496,271 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
         );
       }
     }
+  }
+
+  void _onTenderSelected(Map<String, dynamic> tender) {
+    final isAwarded = tender['isAwarded'] == true;
+    if (!isAwarded) {
+      final st = (tender['status'] ?? 'pending').toString();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'This tender is currently "$st". Only approved & accepted (awarded) tenders can be used to create manpower jobs.',
+          ),
+          backgroundColor: AppColors.companyPrimaryDark,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _selectedTenderId = tender['id']?.toString();
+      final locParts = [
+        tender['siteName'],
+        tender['city'],
+        tender['state'],
+      ].where((e) => e != null && e.toString().trim().isNotEmpty).join(', ');
+      if (locParts.isNotEmpty) {
+        _location.text = locParts;
+      }
+    });
+  }
+
+  Widget _buildTenderSelector() {
+    final awardedCount = _tenders.where((t) => t['isAwarded'] == true).length;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _selectedTenderId != null
+              ? AppColors.companyBorder
+              : const Color(0xFFEAECF0),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.assignment_turned_in_outlined,
+                color: Color(0xFF344054),
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: RichText(
+                  text: const TextSpan(
+                    text: 'Tender / Work Package ',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF344054),
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '*',
+                        style: TextStyle(
+                          color: Color(0xFFF95724),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: awardedCount > 0
+                      ? const Color(0xFFECFDF3)
+                      : AppColors.companyTagBackground,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _loadingTenders
+                      ? 'Loading...'
+                      : '$awardedCount Awarded',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: awardedCount > 0
+                        ? const Color(0xFF027A48)
+                        : AppColors.companyTagText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_loadingTenders)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'Loading your tenders...',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF667085)),
+                  ),
+                ],
+              ),
+            )
+          else if (_tenders.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFAEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: const Text(
+                'No tenders found yet. Apply to a company tender and wait for award acceptance before creating manpower jobs.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFFB45309),
+                  height: 1.35,
+                ),
+              ),
+            )
+          else
+            Column(
+              children: _tenders.map((t) {
+                final id = t['id']?.toString() ?? '';
+                final isAwarded = t['isAwarded'] == true;
+                final isSelected = _selectedTenderId == id;
+                final companyName = (t['companyName'] ?? '').toString();
+                final status = (t['status'] ?? 'pending').toString();
+                final city = (t['city'] ?? '').toString();
+                final siteName = (t['siteName'] ?? '').toString();
+                final subText = [companyName, siteName, city]
+                    .where((e) => e.trim().isNotEmpty)
+                    .join(', ');
+
+                final statusBg = isAwarded
+                    ? const Color(0xFFDCFCE7)
+                    : (status == 'shortlisted'
+                        ? const Color(0xFFFFFBEB)
+                        : const Color(0xFFF2F4F7));
+                final statusFg = isAwarded
+                    ? const Color(0xFF15803D)
+                    : (status == 'shortlisted'
+                        ? const Color(0xFFB45309)
+                        : const Color(0xFF667085));
+                final statusLabel = isAwarded
+                    ? 'Accepted / Awarded'
+                    : '${status[0].toUpperCase()}${status.substring(1)}';
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () => _onTenderSelected(t),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFFFFFBEB)
+                            : (isAwarded
+                                ? const Color(0xFFFCFCFD)
+                                : const Color(0xFFF9FAFB)),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.companyPrimary
+                              : const Color(0xFFEAECF0),
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isSelected
+                                ? Icons.radio_button_checked
+                                : (isAwarded
+                                    ? Icons.radio_button_off
+                                    : Icons.lock_outline_rounded),
+                            size: 18,
+                            color: isSelected
+                                ? AppColors.companyPrimary
+                                : (isAwarded
+                                    ? const Color(0xFF667085)
+                                    : const Color(0xFF98A2B3)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t['title']?.toString() ?? 'Tender',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isAwarded
+                                        ? const Color(0xFF101828)
+                                        : const Color(0xFF667085),
+                                  ),
+                                ),
+                                if (subText.isNotEmpty)
+                                  Text(
+                                    subText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF667085),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBg,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: statusFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -318,20 +803,24 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'Post New Job Requirement',
-                            style: TextStyle(
+                            _isEditing
+                                ? 'Edit Job Requirement'
+                                : 'Post New Job Requirement',
+                            style: const TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF101828),
                               letterSpacing: -0.4,
                             ),
                           ),
-                          SizedBox(height: 3),
+                          const SizedBox(height: 3),
                           Text(
-                            'Find the right workers for your site',
-                            style: TextStyle(
+                            _isEditing
+                                ? 'Update job details or change status'
+                                : 'Find the right workers for your site',
+                            style: const TextStyle(
                               fontSize: 15.5,
                               color: Color(0xFF667085),
                               fontWeight: FontWeight.w400,
@@ -401,6 +890,10 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (_isSubcontractor) ...[
+                        _buildTenderSelector(),
+                        const SizedBox(height: 12),
+                      ],
                       // 1. Job Title Card
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -538,56 +1031,56 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
                       Row(
                         children: [
                           // Daily Pay
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: const Color(0xFFEAECF0), width: 1.2),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Text(
-                                    '₹',
-                                    style: TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF344054),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'Daily Pay (₹)',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF475467),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        TextField(
-                                          controller: _compensation,
-                                          keyboardType: TextInputType.number,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w500,
-                                            color: Color(0xFF101828),
-                                          ),
-                                          decoration: _cleanDeco('e.g. 800'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                          // Expanded(
+                          //   child: Container(
+                          //     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          //     decoration: BoxDecoration(
+                          //       color: Colors.white,
+                          //       borderRadius: BorderRadius.circular(14),
+                          //       border: Border.all(color: const Color(0xFFEAECF0), width: 1.2),
+                          //     ),
+                          //     child: Row(
+                          //       children: [
+                          //         const Text(
+                          //           '₹',
+                          //           style: TextStyle(
+                          //             fontSize: 19,
+                          //             fontWeight: FontWeight.w700,
+                          //             color: Color(0xFF344054),
+                          //           ),
+                          //         ),
+                          //         const SizedBox(width: 10),
+                          //         Expanded(
+                          //           child: Column(
+                          //             crossAxisAlignment: CrossAxisAlignment.start,
+                          //             mainAxisSize: MainAxisSize.min,
+                          //             children: [
+                          //               const Text(
+                          //                 'Daily Pay (₹)',
+                          //                 style: TextStyle(
+                          //                   fontSize: 14,
+                          //                   fontWeight: FontWeight.w600,
+                          //                   color: Color(0xFF475467),
+                          //                 ),
+                          //               ),
+                          //               const SizedBox(height: 2),
+                          //               TextField(
+                          //                 controller: _compensation,
+                          //                 keyboardType: TextInputType.number,
+                          //                 style: const TextStyle(
+                          //                   fontSize: 16,
+                          //                   fontWeight: FontWeight.w500,
+                          //                   color: Color(0xFF101828),
+                          //                 ),
+                          //                 decoration: _cleanDeco('e.g. 800'),
+                          //               ),
+                          //             ],
+                          //           ),
+                          //         ),
+                          //       ],
+                          //     ),
+                          //   ),
+                          // ),
                           const SizedBox(width: 12),
 
                           // Workers Needed
@@ -882,9 +1375,69 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
                           ],
                         ),
                       ),
+                      if (_isEditing) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFEAECF0),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Job Status',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF475467),
+                                  ),
+                                ),
+                              ),
+                              ChoiceChip(
+                                label: const Text('Active'),
+                                selected: _editStatus == 'published',
+                                selectedColor: const Color(0xFFDCFCE7),
+                                labelStyle: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _editStatus == 'published'
+                                      ? const Color(0xFF15803D)
+                                      : const Color(0xFF667085),
+                                ),
+                                onSelected: (_) =>
+                                    setState(() => _editStatus = 'published'),
+                              ),
+                              const SizedBox(width: 8),
+                              ChoiceChip(
+                                label: const Text('Closed'),
+                                selected: _editStatus == 'closed',
+                                selectedColor: const Color(0xFFF3F4F6),
+                                labelStyle: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _editStatus == 'closed'
+                                      ? const Color(0xFF111827)
+                                      : const Color(0xFF667085),
+                                ),
+                                onSelected: (_) =>
+                                    setState(() => _editStatus = 'closed'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 18),
 
-                      // 6. Publish Requirement Button
+                      // 6. Publish / Save Button
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -906,9 +1459,11 @@ class _CompanyPostJobSheetState extends State<CompanyPostJobSheet> {
                                     strokeWidth: 2.5,
                                   ),
                                 )
-                              : const Text(
-                                  'Publish Requirement',
-                                  style: TextStyle(
+                              : Text(
+                                  _isEditing
+                                      ? 'Save Changes'
+                                      : 'Publish Requirement',
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,

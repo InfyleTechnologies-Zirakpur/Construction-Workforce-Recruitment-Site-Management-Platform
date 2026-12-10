@@ -13,11 +13,11 @@ import '../../features/repositories/company_repository.dart';
 import '../company/company_profile_form_screen.dart';
 import 'company_login_screen.dart';
 
-/// Company Multi-Step Signup Screen implementing the official Backend Auth flow:
-/// Step 1: Send OTP to Email (POST /auth/signup/company/send-otp)
-/// Step 2: Verify 6-digit OTP (POST /auth/signup/company/verify-otp) -> receives signupToken
-/// Step 3: Set Strong Password (POST /auth/signup/company/set-password) -> receives accessToken/refreshToken
-/// Step 4: Transitions seamlessly to CompanyProfileFormScreen (POST /companies)
+/// Subcontractor Multi-Step Phone + OTP Signup Screen:
+/// Step 1: Send OTP to Mobile Number (POST /auth/signup/subcontractor/send-otp)
+/// Step 2: Verify 6-digit OTP (POST /auth/signup/subcontractor/verify-otp) -> receives signupToken
+/// Step 3: Set Strong Password (POST /auth/signup/subcontractor/set-password) -> receives accessToken/refreshToken
+/// Step 4: Transitions seamlessly to CompanyProfileFormScreen (POST /subcontractors)
 class CompanyRegisterScreen extends StatefulWidget {
   const CompanyRegisterScreen({super.key});
 
@@ -31,12 +31,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
   // Step 1 Controllers & State
   final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _step1FormKey = GlobalKey<FormState>();
 
   // Step 2 Controllers & State
   static const int _otpLength = 6;
-  static const int _resendCooldownSeconds = 30;
+  static const int _resendCooldownSeconds = 60;
   final _otpCtrl = TextEditingController();
   final _otpFocusNode = FocusNode();
   Timer? _resendTimer;
@@ -60,7 +60,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   bool _loading = false;
   bool _isVerifyingOtp = false;
   String? _error;
-  bool _isConflictEmail = false;
+  bool _isConflictPhone = false;
 
   @override
   void initState() {
@@ -72,7 +72,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _otpCtrl.dispose();
     _otpFocusNode.dispose();
     _resendTimer?.cancel();
@@ -80,6 +80,16 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _passCtrl.dispose();
     _confirmPassCtrl.dispose();
     super.dispose();
+  }
+
+  String _normalizedPhone() {
+    var digits = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 12 && digits.startsWith('91')) {
+      digits = digits.substring(2);
+    } else if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return digits;
   }
 
   void _evaluatePassword() {
@@ -101,8 +111,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     setState(() {});
   }
 
-  void _startResendTimer() {
-    _secondsLeft = _resendCooldownSeconds;
+  void _startResendTimer([int seconds = _resendCooldownSeconds]) {
+    _secondsLeft = seconds;
     _resendTimer?.cancel();
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_secondsLeft <= 1) {
@@ -122,29 +132,36 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _isConflictEmail = false;
+      _isConflictPhone = false;
     });
 
     final name = _nameCtrl.text.trim();
-    final email = _emailCtrl.text.trim();
+    final phone = _normalizedPhone();
 
     try {
-      final res = await _repo.sendCompanySignupOtp(
-        name: name,
-        email: email,
-      );
+      final res = isResend
+          ? await _repo.resendSubcontractorOtp(
+              phone: phone,
+              purpose: 'signup',
+            )
+          : await _repo.sendSubcontractorSignupOtp(
+              name: name,
+              phone: phone,
+              requirePassword: true,
+            );
 
       final inner = (res['data'] is Map) ? Map<String, dynamic>.from(res['data']) : <String, dynamic>{};
       final merged = {...res, ...inner};
 
-      final otpSent = merged['otpSent'] == true || merged['success'] == true;
+      final otpSent = merged['otpSent'] == true || merged['success'] == true || isResend;
       if (otpSent) {
+        final cooldown = (merged['resendAvailableInSeconds'] as num?)?.toInt() ?? _resendCooldownSeconds;
         setState(() {
           _step = 1;
           _otpCtrl.clear();
           _error = null;
         });
-        _startResendTimer();
+        _startResendTimer(cooldown);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _otpFocusNode.requestFocus();
         });
@@ -152,7 +169,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(merged['message']?.toString() ?? 'OTP sent to your email'),
+              content: Text(merged['message']?.toString() ?? 'OTP sent to +91 $phone'),
               backgroundColor: const Color(0xFF16A34A),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -169,7 +186,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           msg.toLowerCase().contains('login');
       setState(() {
         _error = msg;
-        _isConflictEmail = isConflict;
+        _isConflictPhone = isConflict;
       });
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -192,14 +209,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _isConflictEmail = false;
+      _isConflictPhone = false;
     });
 
-    final email = _emailCtrl.text.trim();
+    final phone = _normalizedPhone();
 
     try {
-      final res = await _repo.verifyCompanySignupOtp(
-        email: email,
+      final res = await _repo.verifySubcontractorSignupOtp(
+        phone: phone,
         otp: otp,
       );
 
@@ -207,7 +224,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       final merged = {...res, ...inner};
 
       final verified = merged['verified'] == true ||
-          merged['emailVerified'] == true ||
+          merged['phoneVerified'] == true ||
           merged['success'] == true;
       final token = merged['signupToken']?.toString();
 
@@ -222,7 +239,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Email verified! Please set your secure password.'),
+              content: Text('Phone number verified! Please set your secure password.'),
               backgroundColor: Color(0xFF16A34A),
               behavior: SnackBarBehavior.floating,
             ),
@@ -250,7 +267,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     }
 
     if (_signupToken == null || _signupToken!.isEmpty) {
-      setState(() => _error = 'Verification session expired. Please verify your email again.');
+      setState(() => _error = 'Verification session expired. Please verify your phone again.');
       return;
     }
 
@@ -261,10 +278,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     });
 
     final name = _nameCtrl.text.trim();
-    final email = _emailCtrl.text.trim();
+    final phone = _normalizedPhone();
 
     try {
-      final data = await _repo.setCompanySignupPassword(
+      final data = await _repo.setSubcontractorSignupPassword(
         signupToken: _signupToken!,
         password: _passCtrl.text,
         confirmPassword: _confirmPassCtrl.text,
@@ -279,9 +296,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         throw Exception('Password set, but no session token was received.');
       }
 
-      // Configure ApiClient for authenticated profile setup
-      ApiClient.accessToken = accessToken;
-      ApiClient.instance.dio.options.headers['Authorization'] = 'Bearer $accessToken';
+      // Configure ApiClient for authenticated profile setup & reset logout flags
+      ApiClient.setAuthToken(accessToken);
 
       // Persist session tokens (dual storage: encrypted + plain for maximum compatibility)
       const storageEncrypted = FlutterSecureStorage(
@@ -297,18 +313,20 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         await storagePlain.write(key: 'refreshToken', value: refreshToken);
       }
 
-      await storageEncrypted.write(key: 'role', value: 'company');
-      await storagePlain.write(key: 'role', value: 'company');
-      await storageEncrypted.write(key: 'email', value: email);
-      await storagePlain.write(key: 'email', value: email);
-      await storageEncrypted.write(key: 'emailVerified', value: 'true');
-      await storagePlain.write(key: 'emailVerified', value: 'true');
+      final user = data['user'] ?? (data['data'] is Map ? data['data']['user'] : null);
+      final serverRole = (user is Map && user['role'] != null) ? user['role'].toString() : 'subcontractor';
+      final roleToSave = (serverRole == 'company' || serverRole == 'subcontractor') ? serverRole : 'subcontractor';
+      await storageEncrypted.write(key: 'role', value: roleToSave);
+      await storagePlain.write(key: 'role', value: roleToSave);
+      await storageEncrypted.write(key: 'phone', value: phone);
+      await storagePlain.write(key: 'phone', value: phone);
+      await storageEncrypted.write(key: 'phoneVerified', value: 'true');
+      await storagePlain.write(key: 'phoneVerified', value: 'true');
       await storageEncrypted.write(key: 'profileCompleted', value: 'false');
       await storagePlain.write(key: 'profileCompleted', value: 'false');
       await storageEncrypted.write(key: 'isProfileComplete', value: 'false');
       await storagePlain.write(key: 'isProfileComplete', value: 'false');
 
-      final user = data['user'] ?? (data['data'] is Map ? data['data']['user'] : null);
       if (user is Map && user['id'] != null) {
         final uid = user['id'].toString();
         await storageEncrypted.write(key: 'userId', value: uid);
@@ -325,7 +343,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Account verified! Complete your company profile details.'),
+          content: Text('Account verified! Complete your sub contractor profile details.'),
           backgroundColor: Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
         ),
@@ -336,7 +354,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         MaterialPageRoute(
           builder: (_) => CompanyProfileFormScreen(
             isInitialSetup: true,
-            initialEmail: email,
+            initialPhone: phone,
             initialName: name,
           ),
         ),
@@ -357,9 +375,9 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       children: [
         Row(
           children: [
-            _buildStepIndicator(0, 'Company Info', Icons.business_rounded),
+            _buildStepIndicator(0, 'Sub Contractor Info', Icons.business_rounded),
             _buildStepConnector(0),
-            _buildStepIndicator(1, 'Verify Email', Icons.mark_email_read_rounded),
+            _buildStepIndicator(1, 'Verify Phone', Icons.sms_outlined),
             _buildStepConnector(1),
             _buildStepIndicator(2, 'Set Password', Icons.lock_rounded),
           ],
@@ -480,7 +498,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               ),
             ],
           ),
-          if (_isConflictEmail) ...[
+          if (_isConflictPhone) ...[
             SizedBox(height: context.h(10)),
             Align(
               alignment: Alignment.centerRight,
@@ -516,7 +534,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Company / Contact Name *',
+            'Sub Contractor / Business Name *',
             style: TextStyle(
               fontSize: context.sp(14),
               fontWeight: FontWeight.w600,
@@ -540,15 +558,15 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             ),
             validator: (v) {
               final s = v?.trim() ?? '';
-              if (s.isEmpty) return 'Company / Contact name is required';
-              if (s.length < 2) return 'Enter a valid company name (minimum 2 characters)';
+              if (s.isEmpty) return 'Sub Contractor / Business name is required';
+              if (s.length < 2) return 'Enter a valid name (minimum 2 characters)';
               return null;
             },
           ),
           SizedBox(height: context.h(16)),
 
           Text(
-            'Official Company Email *',
+            'Mobile Number *',
             style: TextStyle(
               fontSize: context.sp(14),
               fontWeight: FontWeight.w600,
@@ -557,13 +575,23 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           ),
           SizedBox(height: context.h(6)),
           TextFormField(
-            controller: _emailCtrl,
-            keyboardType: TextInputType.emailAddress,
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(10),
+            ],
             style: const TextStyle(fontSize: 16, color: Color(0xFF1E2A38)),
             decoration: InputDecoration(
-              hintText: 'company@example.com',
+              hintText: '9876543210',
               hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14.5),
-              prefixIcon: const Icon(Icons.mail_outline_rounded, color: Color(0xFF6B7280), size: 20),
+              prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF6B7280), size: 20),
+              prefixText: '+91 ',
+              prefixStyle: const TextStyle(
+                color: Color(0xFF1E2A38),
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+              ),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
@@ -572,10 +600,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.companyPrimary, width: 1.5)),
             ),
             validator: (v) {
-              final s = v?.trim() ?? '';
-              if (s.isEmpty) return 'Official email address is required';
-              final regex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
-              if (!regex.hasMatch(s)) return 'Enter a valid email address';
+              final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
+              if (digits.isEmpty) return 'Mobile number is required';
+              if (digits.length != 10) return 'Enter a valid 10-digit mobile number';
+              if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+                return 'Mobile number must start with 6, 7, 8, or 9';
+              }
               return null;
             },
           ),
@@ -595,7 +625,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'We will send a 6-digit verification code to this email (valid for 10 minutes).',
+                    'We will send a 6-digit SMS verification code to this phone number (valid for 10 minutes).',
                     style: TextStyle(
                       fontSize: context.sp(12.5),
                       color: const Color(0xFF1E40AF),
@@ -668,13 +698,13 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
   // ===================== STEP 2 VIEW: 6-DIGIT OTP =====================
   Widget _buildStep2Otp() {
-    final email = _emailCtrl.text.trim();
+    final phone = _normalizedPhone();
     final otpText = _otpCtrl.text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Email Destination Card with Edit Button
+        // Phone Destination Card with Edit Button
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
@@ -687,10 +717,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.companyPrimary.withOpacity(0.1),
+                  color: AppColors.companyPrimary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.email_rounded, color: AppColors.companyPrimary, size: 20),
+                child: const Icon(Icons.phone_android_rounded, color: AppColors.companyPrimary, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -702,7 +732,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                       style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
                     ),
                     Text(
-                      email,
+                      '+91 $phone',
                       style: const TextStyle(fontSize: 15.5, color: Color(0xFF0F172A), fontWeight: FontWeight.w700),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -861,7 +891,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                     width: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                   )
-                : const Text('Verify Email & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                : const Text('Verify Phone & Continue', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           ),
         ),
         SizedBox(height: context.h(14)),
@@ -870,7 +900,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
           child: TextButton.icon(
             onPressed: () => setState(() => _step = 0),
             icon: const Icon(Icons.arrow_back_rounded, size: 18, color: Color(0xFF64748B)),
-            label: const Text('Back to Company Info', style: TextStyle(color: Color(0xFF64748B), fontSize: 14.5)),
+            label: const Text('Back to Sub Contractor Info', style: TextStyle(color: Color(0xFF64748B), fontSize: 14.5)),
           ),
         ),
         SizedBox(height: context.h(20)),
@@ -880,14 +910,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
   // ===================== STEP 3 VIEW: STRONG PASSWORD =====================
   Widget _buildStep3Password() {
-    final email = _emailCtrl.text.trim();
+    final phone = _normalizedPhone();
 
     return Form(
       key: _step3FormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Email Verified Green Pill
+          // Phone Verified Green Pill
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
@@ -901,7 +931,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Verified: $email',
+                    'Verified: +91 $phone',
                     style: const TextStyle(
                       color: Color(0xFF065F46),
                       fontSize: 14,
@@ -1150,10 +1180,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                         const SizedBox(width: 8),
                         Text(
                           switch (_step) {
-                            0 => 'Company Registration',
-                            1 => 'Verify Email Address',
+                            0 => 'Sub Contractor Registration',
+                            1 => 'Verify Phone Number',
                             2 => 'Set Account Password',
-                            _ => 'Company Registration',
+                            _ => 'Sub Contractor Registration',
                           },
                           style: const TextStyle(
                             fontSize: 20,
@@ -1187,10 +1217,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                           // Titles
                           Text(
                             switch (_step) {
-                              0 => 'Create Employer Account',
-                              1 => 'Verify Your Email',
+                              0 => 'Create Sub Contractor Account',
+                              1 => 'Verify Your Phone',
                               2 => 'Secure Your Account',
-                              _ => 'Company Sign Up',
+                              _ => 'Sub Contractor Sign Up',
                             },
                             style: TextStyle(
                               fontSize: context.sp(26),
@@ -1203,8 +1233,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
 
                           Text(
                             switch (_step) {
-                              0 => 'Register your company to post site requirements and hire verified skilled workers.',
-                              1 => 'Enter the 6-digit confirmation code sent to your official company inbox.',
+                              0 => 'Register your business to post site requirements and hire verified skilled workers.',
+                              1 => 'Enter the 6-digit SMS confirmation code sent to your mobile number.',
                               2 => 'Create a strong password with letters, digits, and symbols to finish registration.',
                               _ => '',
                             },

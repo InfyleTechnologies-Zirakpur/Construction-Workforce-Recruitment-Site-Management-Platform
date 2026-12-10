@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
+import '../../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../../features/bloc/worker_blocs.dart';
 
 class FeedShareSheet extends StatelessWidget {
@@ -14,10 +15,8 @@ class FeedShareSheet extends StatelessWidget {
   const FeedShareSheet({super.key, required this.post});
 
   static void show(BuildContext context, FeedPost post) {
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => FeedShareSheet(post: post),
     );
   }
@@ -25,7 +24,7 @@ class FeedShareSheet extends StatelessWidget {
   String _generateShareText() {
     final titleStr = post.taggedTitle != null ? '\nRole: ${post.taggedTitle}' : '';
     final locStr = post.location != null ? '\nLocation: ${post.location}' : '';
-    return '📌 BuildHire Feed Update from ${post.authorName}:\n"${post.content}"$titleStr$locStr\n\nShared via BuildHire App';
+    return '📌 Flowhire Feed Update from ${post.authorName}:\n"${post.content}"$titleStr$locStr\n\nShared via Flowhire App';
   }
 
   void _copyToClipboard(BuildContext context) {

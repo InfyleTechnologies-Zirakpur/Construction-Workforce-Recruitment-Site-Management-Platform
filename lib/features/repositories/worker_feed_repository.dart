@@ -1,9 +1,141 @@
+import 'package:dio/dio.dart';
+
 import '../../core/api/api_client.dart';
 import '../../core/models/models.dart';
 
 mixin WorkerFeedRepositoryMixin {
   ApiClient get client;
   Future<String?> getCurrentUserId();
+
+  /// Unified Job Seeker home feed (GET /posts/worker-feed):
+  /// returns latest company & subcontractor jobs + latest posts sorted newest-first.
+  Future<Map<String, dynamic>> fetchWorkerHomeFeed({
+    int jobLimit = 20,
+    int postLimit = 20,
+    String? search,
+    String? location,
+    String? tag,
+  }) async {
+    final currentUserId = await getCurrentUserId();
+    try {
+      final response = await client.dio.get(
+        '/posts/worker-feed',
+        queryParameters: {
+          'jobLimit': jobLimit,
+          'postLimit': postLimit,
+          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          if (location != null && location.trim().isNotEmpty)
+            'location': location.trim(),
+          if (tag != null && tag.trim().isNotEmpty) 'tag': tag.trim(),
+        },
+      );
+      final payload = response.data;
+      final d = payload is Map ? (payload['data'] ?? payload) : payload;
+      if (d is Map) {
+        final jobsRaw = (d['jobs'] is List) ? (d['jobs'] as List) : const [];
+        final postsRaw = (d['posts'] is List) ? (d['posts'] as List) : const [];
+        final itemsRaw =
+            (d['feedItems'] is List) ? (d['feedItems'] as List) : const [];
+
+        final jobs = jobsRaw
+            .whereType<Map>()
+            .map((e) => Job.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        final posts = postsRaw
+            .whereType<Map>()
+            .map((e) => FeedPost.fromJson(
+                  Map<String, dynamic>.from(e),
+                  currentUserId: currentUserId,
+                ))
+            .toList();
+
+        final feedItems = <Map<String, dynamic>>[];
+        for (final entry in itemsRaw.whereType<Map>()) {
+          final type = (entry['type'] ?? '').toString();
+          final itemData = entry['data'];
+          if (itemData is! Map) continue;
+          final map = Map<String, dynamic>.from(itemData);
+          feedItems.add({
+            'type': type,
+            'createdAt': entry['createdAt'] ?? map['createdAt'],
+            'data': type == 'post'
+                ? FeedPost.fromJson(map, currentUserId: currentUserId)
+                : Job.fromJson(map),
+          });
+        }
+
+        if (feedItems.isEmpty && (jobs.isNotEmpty || posts.isNotEmpty)) {
+          feedItems.addAll(_mergeWorkerFeedItems(jobs, posts));
+        }
+
+        return {
+          'jobs': jobs,
+          'posts': posts,
+          'feedItems': feedItems,
+        };
+      }
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+    }
+
+    // Fallback if backend hasn't been rebuilt with /posts/worker-feed yet
+    final results = await Future.wait([
+      client.dio
+          .get('/jobs', queryParameters: {'page': 1, 'limit': jobLimit})
+          .then<List<Job>>((r) {
+        final p = r.data;
+        final rawItems = p is Map
+            ? ((p['data'] is Map ? p['data']['items'] : p['data']) ??
+                p['items'] ??
+                const [])
+            : const [];
+        if (rawItems is List) {
+          return rawItems
+              .whereType<Map>()
+              .map((e) => Job.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+        return <Job>[];
+      }).catchError((_) => <Job>[]),
+      fetchPosts(page: 1, limit: postLimit, search: search, tag: tag)
+          .catchError((_) => <String, dynamic>{'items': <FeedPost>[]}),
+    ]);
+
+    final jobs = results[0] as List<Job>;
+    final postRes = results[1] as Map<String, dynamic>;
+    final posts = (postRes['items'] as List<FeedPost>?) ?? <FeedPost>[];
+    return {
+      'jobs': jobs,
+      'posts': posts,
+      'feedItems': _mergeWorkerFeedItems(jobs, posts),
+    };
+  }
+
+  List<Map<String, dynamic>> _mergeWorkerFeedItems(
+    List<Job> jobs,
+    List<FeedPost> posts,
+  ) {
+    final merged = <Map<String, dynamic>>[
+      ...jobs.map((j) => {
+            'type': 'job',
+            'createdAt': j.createdAt ?? '',
+            'data': j,
+          }),
+      ...posts.map((p) => {
+            'type': 'post',
+            'createdAt': p.createdAt.toIso8601String(),
+            'data': p,
+          }),
+    ];
+    merged.sort((a, b) {
+      final dtA = DateTime.tryParse(a['createdAt']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final dtB = DateTime.tryParse(b['createdAt']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return dtB.compareTo(dtA);
+    });
+    return merged;
+  }
 
   Future<Map<String, dynamic>> fetchPosts({
     int page = 1,
@@ -133,11 +265,38 @@ mixin WorkerFeedRepositoryMixin {
 
   /// 8. Add Comment to Post (POST /posts/:id/comments)
   Future<PostComment> addComment(String postId, String content) async {
-    final response = await client.dio.post('/posts/$postId/comments', data: {'content': content});
+    final res = await addCommentWithCount(postId, content);
+    return res['comment'] as PostComment;
+  }
+
+  /// Add comment and also return updated backend `commentsCount` if provided.
+  Future<Map<String, dynamic>> addCommentWithCount(
+    String postId,
+    String content,
+  ) async {
+    final response = await client.dio.post(
+      '/posts/$postId/comments',
+      data: {'content': content},
+    );
     final payload = response.data;
     final data = payload is Map ? (payload['data'] ?? payload) : payload;
+    final map = Map<String, dynamic>.from(data as Map);
     final currentUserId = await getCurrentUserId();
-    return PostComment.fromJson(Map<String, dynamic>.from(data), currentUserId: currentUserId);
+    return {
+      'comment': PostComment.fromJson(map, currentUserId: currentUserId),
+      'commentsCount': (map['commentsCount'] as num?)?.toInt(),
+    };
+  }
+
+  /// Delete own comment (DELETE /posts/:postId/comments/:commentId)
+  Future<int?> deleteComment(String postId, String commentId) async {
+    final response = await client.dio.delete('/posts/$postId/comments/$commentId');
+    final payload = response.data;
+    final data = payload is Map ? (payload['data'] ?? payload) : payload;
+    if (data is Map) {
+      return (data['commentsCount'] as num?)?.toInt();
+    }
+    return null;
   }
 
   /// 9. List Comments for Post (GET /posts/:id/comments)

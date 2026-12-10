@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 
 /// Shows the filter sheet and returns the chosen [JobFilters], or null if
 /// the user dismissed it without applying.
@@ -11,10 +12,8 @@ Future<JobFilters?> showJobFiltersSheet(
   required JobFilters current,
   required List<Job> jobsForBounds,
 }) {
-  return showModalBottomSheet<JobFilters>(
+  return showSmoothModalSheet<JobFilters>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => _JobFiltersSheet(current: current, jobs: jobsForBounds),
   );
 }
@@ -29,12 +28,9 @@ class _JobFiltersSheet extends StatefulWidget {
 }
 
 class _JobFiltersSheetState extends State<_JobFiltersSheet> {
-  static const _projectTypeOptions = ['Full-time', 'Contract', 'Daily Wage'];
+  static const _projectTypeOptions = ['Full-time', 'Part-time', 'Contract'];
   static const _experienceOptions = ['Fresher', 'Experienced'];
 
-  late int _boundsMin;
-  late int _boundsMax;
-  late RangeValues _salaryRange;
   late Set<String> _skills;
   late Set<String> _projectTypes;
   late Set<String> _experienceLevels;
@@ -42,15 +38,6 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
   @override
   void initState() {
     super.initState();
-    final pays = widget.jobs.map((j) => j.dailyPay).toList();
-    _boundsMin = pays.isEmpty ? 0 : (pays.reduce((a, b) => a < b ? a : b) ~/ 50) * 50;
-    _boundsMax = pays.isEmpty ? 2000 : ((pays.reduce((a, b) => a > b ? a : b) ~/ 50) + 1) * 50;
-    if (_boundsMax <= _boundsMin) _boundsMax = _boundsMin + 100;
-
-    _salaryRange = RangeValues(
-      (widget.current.minSalary ?? _boundsMin).toDouble().clamp(_boundsMin.toDouble(), _boundsMax.toDouble()),
-      (widget.current.maxSalary ?? _boundsMax).toDouble().clamp(_boundsMin.toDouble(), _boundsMax.toDouble()),
-    );
     _skills = {...widget.current.skills};
     _projectTypes = {...widget.current.projectTypes};
     _experienceLevels = {...widget.current.experienceLevels};
@@ -67,7 +54,6 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
 
   void _reset() {
     setState(() {
-      _salaryRange = RangeValues(_boundsMin.toDouble(), _boundsMax.toDouble());
       _skills = {};
       _projectTypes = {};
       _experienceLevels = {};
@@ -75,13 +61,9 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
   }
 
   void _apply() {
-    final atMin = _salaryRange.start.round() == _boundsMin;
-    final atMax = _salaryRange.end.round() == _boundsMax;
     Navigator.pop(
       context,
       JobFilters(
-        minSalary: atMin ? null : _salaryRange.start.round(),
-        maxSalary: atMax ? null : _salaryRange.end.round(),
         skills: _skills,
         projectTypes: _projectTypes,
         experienceLevels: _experienceLevels,
@@ -108,10 +90,10 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
       children: options.map((option) {
         final isSelected = selected.contains(option);
         return FilterChip(
-          label: Text(option,style: textTheme.bodySmall ),
+          label: Text(option, style: textTheme.bodySmall),
           selected: isSelected,
           onSelected: (_) => onToggle(option),
-          selectedColor: AppColors.primary.withOpacity(0.15),
+          selectedColor: AppColors.primary.withValues(alpha: 0.15),
           checkmarkColor: AppColors.primary,
           labelStyle: TextStyle(
             color: isSelected ? AppColors.primary : Colors.black87,
@@ -131,7 +113,7 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .85),
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -161,24 +143,6 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _sectionTitle('Daily salary range'),
-                    RangeSlider(
-                      values: _salaryRange,
-                      min: _boundsMin.toDouble(),
-                      max: _boundsMax.toDouble(),
-                      divisions: ((_boundsMax - _boundsMin) / 50).round().clamp(1, 100),
-                      activeColor: AppColors.primary,
-                      labels: RangeLabels('₹${_salaryRange.start.round()}', '₹${_salaryRange.end.round()}'),
-                      onChanged: (values) => setState(() => _salaryRange = values),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('₹${_salaryRange.start.round()}/day', style: textTheme.bodySmall),
-                        Text('₹${_salaryRange.end.round()}/day', style: textTheme.bodySmall),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
                     _sectionTitle('Skills'),
                     _availableSkills.isEmpty
                         ? Text('No skills to filter by yet', style: textTheme.bodySmall)

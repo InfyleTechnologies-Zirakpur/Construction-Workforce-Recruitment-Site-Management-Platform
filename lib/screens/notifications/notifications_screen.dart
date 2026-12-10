@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
@@ -94,7 +95,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       const storage1 = FlutterSecureStorage();
       final role1 = await storage1.read(key: 'role');
-      if (role1 == 'company') {
+      if (role1 == 'company' || role1 == 'subcontractor') {
         if (mounted && !_isCompany) setState(() => _isCompany = true);
         return;
       }
@@ -102,7 +103,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         aOptions: AndroidOptions(encryptedSharedPreferences: true),
       );
       final role2 = await storage2.read(key: 'role');
-      if (role2 == 'company') {
+      if (role2 == 'company' || role2 == 'subcontractor') {
         if (mounted && !_isCompany) setState(() => _isCompany = true);
         return;
       }
@@ -133,7 +134,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
     final role = await storage.read(key: 'role');
     if (!mounted) return;
-    final isCompany = widget.isCompany ?? (role == 'company');
+    final isCompany = widget.isCompany ?? (role == 'company' || role == 'subcontractor');
 
     if (t.contains('message') || t.contains('chat')) {
       // 1. CHAT / MESSAGE: Redirect to that particular conversation!
@@ -194,7 +195,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (isCompany) {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => const CompanyHomeScreen(initialTabIndex: 4),
+              builder: (_) => const CompanyHomeScreen(initialTabIndex: 3),
             ),
           );
         } else {
@@ -233,7 +234,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => const CompanyHomeScreen(initialTabIndex: 1),
+              builder: (_) => const CompanyHomeScreen(initialTabIndex: 2),
             ),
           );
         }
@@ -267,10 +268,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (!mounted) return;
 
         if (matchedJob != null) {
-          showModalBottomSheet(
+          showSmoothModalSheet(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
             builder: (_) => JobDetailsSheet(job: matchedJob!),
           );
         } else {
@@ -286,7 +285,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (isCompany) {
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => const CompanyHomeScreen(initialTabIndex: 2),
+            builder: (_) => const CompanyHomeScreen(initialTabIndex: 1),
           ),
         );
       } else {
@@ -319,10 +318,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (!mounted) return;
 
         if (matchedJob != null) {
-          showModalBottomSheet(
+          showSmoothModalSheet(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
             builder: (_) => JobDetailsSheet(job: matchedJob!),
           );
         } else {
@@ -341,10 +338,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _showNotificationSheet(WorkerNotification notification) {
     final actionLabel = _getPrimaryActionLabel(notification);
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => NotificationDetailsSheet(
         notification: notification,
         primaryActionLabel: actionLabel,

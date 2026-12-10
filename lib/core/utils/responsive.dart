@@ -13,12 +13,12 @@ class AppResponsive {
 
   /// Scale factor derived from screen width, clamped to a sane range.
   static double _widthScale(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     return (width / _designWidth).clamp(0.85, 1.30);
   }
 
   static double _heightScale(BuildContext context) {
-    final height = MediaQuery.of(context).size.height;
+    final height = MediaQuery.sizeOf(context).height;
     return (height / _designHeight).clamp(0.85, 1.30);
   }
 
@@ -36,7 +36,7 @@ class AppResponsive {
 
   /// True when the current width looks like a tablet (>= 600 logical px).
   static bool isTablet(BuildContext context) =>
-      MediaQuery.of(context).size.width >= 600;
+      MediaQuery.sizeOf(context).width >= 600;
 }
 
 /// Sugar so call sites can write `context.sp(14)` instead of

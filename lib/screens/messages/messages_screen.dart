@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import 'widgets/conversation_card.dart';
 import 'widgets/messages_stats_bar.dart';
@@ -338,26 +339,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   if (state is Idle<List<Conversation>> ||
                       state is Loading<List<Conversation>>) {
                     return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 60),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(
-                              color: AppColors.primary,
-                              strokeWidth: 3.5,
-                            ),
-                            SizedBox(height: 16),
-                            Text(
-                              'Loading messages...',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: SmartSkeleton.list(
+                        itemCount: 5,
+                        hasLeading: true,
+                        leadingIsCircle: true,
+                        titleWords: 2,
+                        subtitleWords: 4,
+                        hasMeta: false,
+                        hasTags: false,
                       ),
                     );
                   }

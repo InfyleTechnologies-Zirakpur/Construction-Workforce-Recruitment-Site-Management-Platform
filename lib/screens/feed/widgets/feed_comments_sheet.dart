@@ -4,6 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/models/models.dart';
+import '../../../core/widgets/sheets/app_modal_sheet.dart';
+import '../../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../../features/bloc/worker_blocs.dart';
 
 class FeedCommentsSheet extends StatefulWidget {
@@ -13,10 +15,8 @@ class FeedCommentsSheet extends StatefulWidget {
   const FeedCommentsSheet({super.key, required this.post, this.isCompany = false});
 
   static void show(BuildContext context, FeedPost post, {bool isCompany = false}) {
-    showModalBottomSheet(
+    showSmoothModalSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => FeedCommentsSheet(post: post, isCompany: isCompany),
     );
   }
@@ -28,7 +28,9 @@ class FeedCommentsSheet extends StatefulWidget {
 class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
   final TextEditingController _commentController = TextEditingController();
   List<PostComment>? _liveComments;
+  final Set<String> _deletingCommentIds = {};
   bool _isLoadingComments = true;
+  bool _isSending = false;
   String _myAuthorName = '';
   String _myAuthorRole = 'Hiring Employer';
   bool _userIsCompany = false;
@@ -62,9 +64,9 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
           if (resolvedName != null && resolvedName.isNotEmpty) {
             _myAuthorName = resolvedName;
           }
-          if (role == 'company') {
+          if (role == 'company' || role == 'subcontractor') {
             _userIsCompany = true;
-            _myAuthorRole = 'Hiring Employer';
+            _myAuthorRole = 'Sub Contractor';
           }
         });
       }
@@ -89,27 +91,94 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
     super.dispose();
   }
 
-  void _sendComment(String authorName, String authorRole) async {
+  Future<void> _sendComment(String authorName, String authorRole) async {
     final text = _commentController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSending) return;
 
-    await context.read<FeedCubit>().addComment(
-      widget.post.id,
-      text: text,
-      authorName: authorName,
-      authorRole: authorRole,
-    );
-
-    _commentController.clear();
-    _loadLiveComments();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Comment posted!'),
-          duration: Duration(seconds: 1),
-        ),
+    setState(() => _isSending = true);
+    try {
+      final posted = await context.read<FeedCubit>().addComment(
+        widget.post.id,
+        text: text,
+        authorName: authorName,
+        authorRole: authorRole,
       );
+      _commentController.clear();
+      if (mounted && posted != null) {
+        setState(() {
+          _liveComments = [
+            posted,
+            ...(_liveComments ?? widget.post.comments).where((c) => c.id != posted.id),
+          ];
+        });
+      }
+      await _loadLiveComments();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Comment posted!'),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to post comment: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  Future<void> _deleteComment(PostComment comment) async {
+    if (comment.id.isEmpty || _deletingCommentIds.contains(comment.id)) return;
+    setState(() => _deletingCommentIds.add(comment.id));
+    try {
+      await context.read<FeedCubit>().deleteComment(widget.post.id, comment.id);
+      if (mounted) {
+        setState(() {
+          _liveComments = (_liveComments ?? widget.post.comments)
+              .where((c) => c.id != comment.id)
+              .toList();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete comment: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _deletingCommentIds.remove(comment.id));
+      }
+    }
+  }
+
+  String _formatRole(String role) {
+    switch (role.trim().toLowerCase()) {
+      case 'job_seeker':
+        return 'Worker';
+      case 'subcontractor':
+        return 'Subcontractor';
+      case 'company':
+        return 'Company';
+      case 'contractor':
+        return 'Contractor';
+      case 'site_engineer':
+        return 'Site Engineer';
+      case 'admin':
+        return 'Admin';
+      default:
+        return role.trim();
     }
   }
 
@@ -161,7 +230,7 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
                 bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Container(
-                height: MediaQuery.of(context).size.height * 0.7,
+                height: MediaQuery.sizeOf(context).height * 0.7,
                 decoration: const BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -199,7 +268,18 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
                       child: _isLoadingComments &&
                               (_liveComments == null || _liveComments!.isEmpty) &&
                               post.comments.isEmpty
-                          ? Center(child: CircularProgressIndicator(color: _themePrimary))
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              child: SmartSkeleton.list(
+                                itemCount: 3,
+                                hasLeading: true,
+                                leadingIsCircle: true,
+                                titleWords: 1,
+                                subtitleWords: 2,
+                                hasMeta: false,
+                                hasTags: false,
+                              ),
+                            )
                           : (commentsList.isEmpty
                               ? Center(
                                   child: Column(
@@ -274,11 +354,20 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            onPressed: () => _sendComment(myName, myRole),
-                            icon: Icon(
-                              Icons.send_rounded,
-                              color: _themePrimary,
-                            ),
+                            onPressed: _isSending ? null : () => _sendComment(myName, myRole),
+                            icon: _isSending
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: _themePrimary,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.send_rounded,
+                                    color: _themePrimary,
+                                  ),
                           ),
                         ],
                       ),
@@ -305,18 +394,46 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
               Builder(
                 builder: (context) {
                   final isComp = _isCompany;
-                  return CircleAvatar(
-                    radius: 16,
-                    backgroundColor: isComp ? AppColors.companyPrimary : AppColors.primary,
-                    child: Text(
-                      comment.authorName.isNotEmpty
-                          ? comment.authorName[0].toUpperCase()
-                          : (isComp ? 'C' : 'U'),
-                      style: TextStyle(
-                        color: isComp ? AppColors.dark : Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  final avatarUrl = comment.authorAvatarUrl?.trim();
+                  final hasAvatar = avatarUrl != null &&
+                      avatarUrl.isNotEmpty &&
+                      avatarUrl != 'null' &&
+                      avatarUrl != 'undefined';
+                  final fallbackInitial = comment.authorName.isNotEmpty
+                      ? comment.authorName[0].toUpperCase()
+                      : (isComp ? 'C' : 'U');
+                  return ClipOval(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      color: isComp ? AppColors.companyPrimary : AppColors.primary,
+                      child: hasAvatar
+                          ? Image.network(
+                              avatarUrl,
+                              width: 34,
+                              height: 34,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Text(
+                                  fallbackInitial,
+                                  style: TextStyle(
+                                    color: isComp ? AppColors.dark : Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                fallbackInitial,
+                                style: TextStyle(
+                                  color: isComp ? AppColors.dark : Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                     ),
                   );
                 },
@@ -337,22 +454,76 @@ class _FeedCommentsSheetState extends State<FeedCommentsSheet> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                comment.authorName,
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: AppColors.dark,
+                              Expanded(
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  children: [
+                                    Text(
+                                      comment.authorName,
+                                      style: textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14.5,
+                                        color: AppColors.dark,
+                                      ),
+                                    ),
+                                    if (comment.authorRole.trim().isNotEmpty &&
+                                        comment.authorRole != 'Community Member')
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: AppColors.border),
+                                        ),
+                                        child: Text(
+                                          _formatRole(comment.authorRole),
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    Text(
+                                      '• ${_formatCommentTime(comment.createdAt)}',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        fontSize: 12.5,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '• ${_formatCommentTime(comment.createdAt)}',
-                                style: textTheme.bodySmall?.copyWith(
-                                  fontSize: 13,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
+                              if (comment.isMine && comment.id.isNotEmpty)
+                                _deletingCommentIds.contains(comment.id)
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      )
+                                    : InkWell(
+                                        onTap: () => _deleteComment(comment),
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 16,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ),
                             ],
                           ),
                           const SizedBox(height: 4),

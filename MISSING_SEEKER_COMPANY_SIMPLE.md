@@ -18,5 +18,5 @@
 - [ ] `features/bloc/worker_blocs.dart` — JobsCubit not sending skill/location filters to real GET /jobs
 
 ## Core
-- [ ] `core/api/api_config.dart` — still https://api.buildhire.example/v1 + useDummyApi=true
+- [ ] `core/api/api_config.dart` — still https://api.Flowhire.example/v1 + useDummyApi=true
 - [ ] `core/api/api_client.dart` — Authorization Bearer not attached, no refresh POST /auth/users/:id/refresh

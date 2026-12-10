@@ -13,6 +13,7 @@ class CompanyProfileFormScreen extends StatefulWidget {
   final Map<String, dynamic>? profile;
   final bool isInitialSetup;
   final String? initialEmail;
+  final String? initialPhone;
   final String? initialName;
 
   const CompanyProfileFormScreen({
@@ -20,6 +21,7 @@ class CompanyProfileFormScreen extends StatefulWidget {
     this.profile,
     this.isInitialSetup = false,
     this.initialEmail,
+    this.initialPhone,
     this.initialName,
   });
   @override
@@ -78,7 +80,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
 
     _name = TextEditingController(text: p['name']?.toString() ?? widget.initialName ?? '');
     _contactEmail = TextEditingController(text: p['contactEmail']?.toString() ?? widget.initialEmail ?? '');
-    _contactPhone = TextEditingController(text: p['contactPhone']?.toString() ?? '');
+    _contactPhone = TextEditingController(text: p['contactPhone']?.toString() ?? widget.initialPhone ?? '');
     _alternatePhone = TextEditingController(text: p['alternatePhone']?.toString() ?? '');
     _registrationNumber = TextEditingController(text: p['registrationNumber']?.toString() ?? '');
     _gstNumber = TextEditingController(text: p['gstNumber']?.toString() ?? '');
@@ -142,9 +144,9 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
           if (_gstNumber.text.isEmpty && prof['gstNumber'] != null) {
             _gstNumber.text = prof['gstNumber'].toString();
           }
-          if (_website.text.isEmpty && prof['website'] != null) {
-            _website.text = prof['website'].toString();
-          }
+          // if (_website.text.isEmpty && prof['website'] != null) {
+          //   _website.text = prof['website'].toString();
+          // }
           if (_businessType == null && prof['businessType'] != null) {
             _businessType = prof['businessType'].toString();
           }
@@ -212,7 +214,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
       if (_registrationNumber.text.trim().isNotEmpty) 'registrationNumber': _registrationNumber.text.trim(),
       if (_gstNumber.text.trim().isNotEmpty) 'gstNumber': _gstNumber.text.trim(),
       if (_panNumber.text.trim().isNotEmpty) 'panNumber': _panNumber.text.trim(),
-      if (_website.text.trim().isNotEmpty) 'website': _website.text.trim(),
+      // if (_website.text.trim().isNotEmpty) 'website': _website.text.trim(),
       if (_address.text.trim().isNotEmpty) 'address': _address.text.trim(),
       if (_city.text.trim().isNotEmpty) 'city': _city.text.trim(),
       if (_state.text.trim().isNotEmpty) 'state': _state.text.trim(),
@@ -252,7 +254,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(widget.profile != null ? 'Company profile updated!' : 'Company profile created!'),
+            content: Text(widget.profile != null ? 'Sub Contractor profile updated!' : 'Sub Contractor profile created!'),
             backgroundColor: Colors.green,
           ),
         );
@@ -270,7 +272,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
         setState(() {
           _error = ApiErrorParser.extractMessage(
             e,
-            fallback: 'Failed to save company profile. Please check your inputs.',
+            fallback: 'Failed to save sub contractor profile. Please check your inputs.',
           );
           _saving = false;
         });
@@ -284,7 +286,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
         context,
         title: 'Exit Profile Setup?',
         message:
-            'You can complete your company profile details later from your employer portal before posting job requirements.',
+            'You can complete your sub contractor profile details later from your portal before posting job requirements.',
         confirmLabel: 'Go to Dashboard',
         cancelLabel: 'Stay Here',
         icon: Icons.dashboard_customize_rounded,
@@ -338,7 +340,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isEdit ? 'Update Company Details' : 'Register Company Profile',
+                          isEdit ? 'Update Sub Contractor Details' : 'Register Sub Contractor Profile',
                           style: textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: AppColors.dark,
@@ -348,7 +350,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                         const SizedBox(height: 4),
                         Text(
                           isEdit
-                              ? 'Update your company details and verification credentials'
+                              ? 'Update your sub contractor details and verification credentials'
                               : 'Provide verified credentials for worker trust & site management',
                           style: textTheme.bodySmall?.copyWith(
                             color: AppColors.textSecondary,
@@ -383,8 +385,8 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                 SizedBox(height: context.h(12)),
                 TextFormField(
                   controller: _name,
-                  decoration: const InputDecoration(labelText: 'Company Name *', hintText: 'e.g. BuildCraft Infrastructure Ltd'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Company name is required' : null,
+                  decoration: const InputDecoration(labelText: 'Sub Contractor / Business Name *', hintText: 'e.g. BuildCraft Infrastructure Ltd'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Sub Contractor / Business name is required' : null,
                 ),
                 SizedBox(height: context.h(12)),
                 Row(
@@ -476,12 +478,12 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                     ),
                   ],
                 ),
-                SizedBox(height: context.h(12)),
-                TextFormField(
-                  controller: _website,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Website URL', hintText: 'https://company.com'),
-                ),
+                // SizedBox(height: context.h(12)),
+                // TextFormField(
+                //   controller: _website,
+                //   keyboardType: TextInputType.url,
+                //   decoration: const InputDecoration(labelText: 'Website URL', hintText: 'https://company.com'),
+                // ),
 
                 SizedBox(height: context.h(20)),
                 // Structure & Scope
@@ -633,7 +635,7 @@ class _CompanyProfileFormScreenState extends State<CompanyProfileFormScreen> {
                   controller: _description,
                   maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText: 'Company Description',
+                    labelText: 'Sub Contractor Description',
                     hintText: 'Overview of construction projects and capabilities...',
                   ),
                 ),

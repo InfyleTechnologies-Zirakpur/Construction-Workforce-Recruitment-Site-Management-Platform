@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/api/api_client.dart';
 import '../../core/models/models.dart';
 import '../../core/utils/api_error_parser.dart';
 import '../repositories/worker_repository.dart';
@@ -32,15 +33,33 @@ class Failed<T> extends LoadState<T> {
 class JobsCubit extends Cubit<LoadState<List<Job>>> {
   JobsCubit(this._repo) : super(const Idle());
   final WorkerRepository _repo;
-  void reset() => emit(const Idle());
+  List<Job>? _cachedAllJobs;
+  bool _hasSearchOverride = false;
+  bool get hasSearchOverride => _hasSearchOverride;
+
+  void reset() {
+    _cachedAllJobs = null;
+    _hasSearchOverride = false;
+    emit(const Idle());
+  }
+
   Future<void> load([String? query, bool silent = false, String? location]) async {
-    if (!silent && state is! Loaded<List<Job>>) {
+    final isUnfiltered =
+        (query == null || query.trim().isEmpty) &&
+        (location == null || location.trim().isEmpty);
+
+    if (!silent && (state is! Loaded<List<Job>> || (_hasSearchOverride && isUnfiltered))) {
       emit(const Loading());
     }
     try {
-      emit(Loaded(await _repo.fetchJobs(query: query, location: location)));
+      final jobs = await _repo.fetchJobs(query: query, location: location);
+      if (isUnfiltered) {
+        _cachedAllJobs = jobs;
+        _hasSearchOverride = false;
+      }
+      emit(Loaded(jobs));
     } catch (e) {
-      if (state is! Loaded<List<Job>>) {
+      if (state is! Loaded<List<Job>> || (_hasSearchOverride && isUnfiltered)) {
         emit(Failed(ApiErrorParser.extractMessage(
           e,
           fallback: 'Failed to load jobs. Please check your internet connection.',
@@ -50,6 +69,7 @@ class JobsCubit extends Cubit<LoadState<List<Job>>> {
   }
 
   Future<void> search({String? query, String? location}) async {
+    _hasSearchOverride = true;
     emit(const Loading());
     try {
       final jobs = await _repo.fetchJobs(query: query, location: location);
@@ -60,6 +80,22 @@ class JobsCubit extends Cubit<LoadState<List<Job>>> {
         fallback: 'Failed to search jobs. Please try again.',
       )));
     }
+  }
+
+  /// Restores cached unfiltered jobs immediately (if returning from search)
+  /// and refreshes the latest job list from `GET /jobs`.
+  Future<void> restoreAndRefresh() async {
+    if (_hasSearchOverride) {
+      _hasSearchOverride = false;
+      if (_cachedAllJobs != null) {
+        emit(Loaded(_cachedAllJobs!));
+        await load(null, true);
+        return;
+      }
+      await load();
+      return;
+    }
+    await load(null, state is Loaded<List<Job>>);
   }
 
   Future<void> apply(String id, {Map<String, dynamic>? details}) async {
@@ -162,10 +198,17 @@ class ProfileCubit extends Cubit<LoadState<WorkerProfile>> {
     }
   }
 
+  String? lastUploadError;
+
   Future<String?> uploadPhoto({required List<int> bytes, required String filename}) async {
+    lastUploadError = null;
     try {
       return await _repo.uploadProfilePhoto(bytes: bytes, filename: filename);
-    } catch (_) {
+    } catch (e) {
+      lastUploadError = ApiErrorParser.extractMessage(
+        e,
+        fallback: 'Photo upload failed. Please try an image under 5MB.',
+      );
       return null;
     }
   }
@@ -175,9 +218,14 @@ class ProfileCubit extends Cubit<LoadState<WorkerProfile>> {
     required String filename,
     required String type,
   }) async {
+    lastUploadError = null;
     try {
       return await _repo.uploadDocument(bytes: bytes, filename: filename, type: type);
-    } catch (_) {
+    } catch (e) {
+      lastUploadError = ApiErrorParser.extractMessage(
+        e,
+        fallback: 'Upload failed. File must be under 10MB.',
+      );
       return null;
     }
   }
@@ -299,10 +347,22 @@ class AuthCubit extends Cubit<LoadState<Map<String, dynamic>>> {
       const storage = FlutterSecureStorage(
         aOptions: AndroidOptions(encryptedSharedPreferences: true),
       );
-      if (data['accessToken'] != null) await storage.write(key: 'accessToken', value: data['accessToken'].toString());
-      if (data['refreshToken'] != null) await storage.write(key: 'refreshToken', value: data['refreshToken'].toString());
+      const plainStorage = FlutterSecureStorage();
+      if (data['accessToken'] != null) {
+        final token = data['accessToken'].toString();
+        ApiClient.setAuthToken(token);
+        await storage.write(key: 'accessToken', value: token);
+        await plainStorage.write(key: 'accessToken', value: token);
+      }
+      if (data['refreshToken'] != null) {
+        final refresh = data['refreshToken'].toString();
+        await storage.write(key: 'refreshToken', value: refresh);
+        await plainStorage.write(key: 'refreshToken', value: refresh);
+      }
       await storage.write(key: 'role', value: 'job_seeker');
+      await plainStorage.write(key: 'role', value: 'job_seeker');
       await storage.write(key: 'phone', value: phone);
+      await plainStorage.write(key: 'phone', value: phone);
       final worker = data['worker'] ?? data['user'];
       bool? completeFlag;
       if (data['isProfileComplete'] is bool) {
@@ -337,22 +397,23 @@ class AuthCubit extends Cubit<LoadState<Map<String, dynamic>>> {
     }
   }
 
-  Future<void> logout({String? fcmToken}) async {
+  Future<void> logout({String? fcmToken, bool callServerLogout = true}) async {
+    ApiClient.isLoggingOut = true;
     const storage = FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
     );
-    try {
-      String? tokenToSend = fcmToken;
-      if (tokenToSend == null || tokenToSend.isEmpty) {
-        try {
-          tokenToSend = await storage.read(key: 'fcmDeviceToken');
-        } catch (_) {}
-      }
-      await _repo.logout(fcmToken: tokenToSend);
-    } catch (_) {}
-    try {
-      await storage.deleteAll();
-    } catch (_) {}
+    if (callServerLogout) {
+      try {
+        String? tokenToSend = fcmToken;
+        if (tokenToSend == null || tokenToSend.isEmpty) {
+          try {
+            tokenToSend = await storage.read(key: 'fcmDeviceToken');
+          } catch (_) {}
+        }
+        await _repo.logout(fcmToken: tokenToSend);
+      } catch (_) {}
+    }
+    await ApiClient.clearAllStorage();
     emit(const Idle());
   }
 

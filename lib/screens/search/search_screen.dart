@@ -7,6 +7,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/search/job_filters.dart';
 import '../../features/search/job_filters_sheet.dart';
@@ -63,17 +65,33 @@ class _SearchScreenState extends State<SearchScreen> {
   JobFilters _filters = const JobFilters();
   List<_RecentSearchItem> _recentSearches = [];
 
+  late final JobsCubit _jobsCubit;
+
   @override
   void initState() {
     super.initState();
+    _jobsCubit = context.read<JobsCubit>();
 
     _jobController = TextEditingController(text: widget.initialQuery ?? '');
     _locationController = TextEditingController(text: widget.initialLocation ?? '');
 
-    _jobController.addListener(() => setState(() {}));
-    _locationController.addListener(() => setState(() {}));
-    _jobFocus.addListener(() => setState(() {}));
-    _locationFocus.addListener(() => setState(() {}));
+    bool lastJobNotEmpty = _jobController.text.isNotEmpty;
+    _jobController.addListener(() {
+      final nowNotEmpty = _jobController.text.isNotEmpty;
+      if (nowNotEmpty != lastJobNotEmpty) {
+        lastJobNotEmpty = nowNotEmpty;
+        if (mounted) setState(() {});
+      }
+    });
+
+    bool lastLocNotEmpty = _locationController.text.isNotEmpty;
+    _locationController.addListener(() {
+      final nowNotEmpty = _locationController.text.isNotEmpty;
+      if (nowNotEmpty != lastLocNotEmpty) {
+        lastLocNotEmpty = nowNotEmpty;
+        if (mounted) setState(() {});
+      }
+    });
 
     _loadRecentSearches();
 
@@ -91,6 +109,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    if (_hasSearched && _jobsCubit.hasSearchOverride) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_jobsCubit.isClosed && _jobsCubit.hasSearchOverride) {
+          _jobsCubit.restoreAndRefresh();
+        }
+      });
+    }
     _jobController.dispose();
     _locationController.dispose();
     _jobFocus.dispose();
@@ -703,10 +728,16 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildSearchResults(List<Job> allJobs, LoadState<List<Job>> state) {
     if (state is Loading<List<Job>>) {
-      return const Center(
-        child: CircularProgressIndicator(
-          strokeWidth: 2.5,
-          color: AppColors.primary,
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: SmartSkeleton.list(
+          itemCount: 4,
+          hasLeading: false,
+          titleWords: 3,
+          subtitleWords: 2,
+          hasMeta: true,
+          hasTags: true,
+          tagCount: 2,
         ),
       );
     }
@@ -722,59 +753,69 @@ class _SearchScreenState extends State<SearchScreen> {
       onRefresh: () async {
         _executeSearch();
       },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        children: [
-          // Results Header with Filters
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${results.length} jobs found',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.dark,
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _openFilters(allJobs),
-                icon: const Icon(Icons.tune, size: 16),
-                label: Text(_filters.activeCount == 0 ? 'Filters' : 'Filters (${_filters.activeCount})'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _filters.activeCount == 0 ? AppColors.dark : AppColors.peachText,
-                  side: BorderSide(
-                    color: _filters.activeCount == 0 ? AppColors.border : AppColors.peachBorder,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${results.length} jobs found',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.dark,
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openFilters(allJobs),
+                    icon: const Icon(Icons.tune, size: 16),
+                    label: Text(_filters.activeCount == 0 ? 'Filters' : 'Filters (${_filters.activeCount})'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _filters.activeCount == 0 ? AppColors.dark : AppColors.peachText,
+                      side: BorderSide(
+                        color: _filters.activeCount == 0 ? AppColors.border : AppColors.peachBorder,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-
           if (results.isEmpty)
-            _noResults(context)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              sliver: SliverToBoxAdapter(child: _noResults(context)),
+            )
           else
-            ...results.map(
-              (job) => HomeJobCard(
-                job: job,
-                margin: const EdgeInsets.only(bottom: 14),
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => JobDetailsSheet(job: job),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              sliver: SliverList.builder(
+                addAutomaticKeepAlives: false,
+                itemCount: results.length,
+                itemBuilder: (context, index) {
+                  final job = results[index];
+                  return HomeJobCard(
+                    job: job,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    onTap: () {
+                      showSmoothModalSheet(
+                        context: context,
+                        builder: (_) => JobDetailsSheet(job: job),
+                      );
+                    },
+                    onSaveToggle: () {
+                      if (job.saved) {
+                        context.read<JobsCubit>().unsave(job.id);
+                      } else {
+                        context.read<JobsCubit>().save(job.id);
+                      }
+                    },
                   );
-                },
-                onSaveToggle: () {
-                  if (job.saved) {
-                    context.read<JobsCubit>().unsave(job.id);
-                  } else {
-                    context.read<JobsCubit>().save(job.id);
-                  }
                 },
               ),
             ),
@@ -785,7 +826,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildBottomSearchButton() {
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.of(context).padding.bottom + 10),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.paddingOf(context).bottom + 10),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../auth/login_screen.dart';
 import 'complete_profile_screen.dart';
@@ -158,7 +160,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     final confirm = await AppConfirmDialog.show(
       context,
       title: 'Log Out',
-      message: 'Are you sure you want to log out of BuildHire? You will need to verify your phone number to sign back in.',
+      message: 'Are you sure you want to log out of Flowhire? You will need to verify your phone number to sign back in.',
       confirmLabel: 'Log Out',
       cancelLabel: 'Cancel',
       icon: Icons.logout_rounded,
@@ -166,9 +168,11 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     );
 
     if (confirm && context.mounted) {
+      ApiClient.isLoggingOut = true;
       final authCubit = context.read<AuthCubit>();
       final profileCubit = context.read<ProfileCubit>();
       final jobsCubit = context.read<JobsCubit>();
+      final feedCubit = context.read<FeedCubit>();
       final dashboardCubit = context.read<DashboardCubit>();
       final messagesCubit = context.read<MessagesCubit>();
       final notificationsCubit = context.read<NotificationsCubit>();
@@ -181,14 +185,19 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
         await NotificationService.instance.handleLogout();
       } catch (_) {}
       try {
-        await authCubit.logout();
-      } catch (_) {}
+        await authCubit.logout(callServerLogout: false);
+      } catch (_) {
+        await ApiClient.clearAllStorage();
+      }
 
       try {
         profileCubit.reset();
       } catch (_) {}
       try {
         jobsCubit.reset();
+      } catch (_) {}
+      try {
+        feedCubit.reset();
       } catch (_) {}
       try {
         dashboardCubit.reset();
@@ -213,26 +222,16 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       builder: (context, state) {
         if (state is Idle<WorkerProfile> || state is Loading<WorkerProfile>) {
           return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 60),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(
-                    color: AppColors.primary,
-                    strokeWidth: 3.5,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Loading profile...',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: SmartSkeleton.list(
+              itemCount: 3,
+              hasLeading: true,
+              leadingIsCircle: true,
+              titleWords: 2,
+              subtitleWords: 3,
+              hasMeta: true,
+              hasTags: true,
+              tagCount: 3,
             ),
           );
         }

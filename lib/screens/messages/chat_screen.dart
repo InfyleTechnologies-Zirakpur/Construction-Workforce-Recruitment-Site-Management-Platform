@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
 import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/worker_repository.dart';
 
@@ -233,7 +234,19 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             Expanded(
               child: _isLoading
-                  ? Center(child: CircularProgressIndicator(color: _chatPrimary))
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: SmartSkeleton.list(
+                        itemCount: 6,
+                        hasLeading: true,
+                        leadingIsCircle: true,
+                        titleWords: 2,
+                        subtitleWords: 4,
+                        hasMeta: false,
+                        hasTags: false,
+                        showCardChrome: false,
+                      ),
+                    )
                   : RefreshIndicator(
                       color: _chatPrimary,
                       onRefresh: () => _loadMessages(isPullToRefresh: true),
@@ -306,7 +319,7 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Only the company can initiate the conversation after reviewing your application.',
+                'Only the sub contractor can initiate the conversation after reviewing your application.',
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w500,

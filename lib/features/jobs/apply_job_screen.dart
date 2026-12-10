@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/models.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/widgets/sheets/app_modal_sheet.dart';
 import '../../core/widgets/sheets/report_job_sheet.dart';
 import '../../features/bloc/worker_blocs.dart';
 import 'widgets/apply_job_documents_card.dart';
@@ -148,10 +149,8 @@ class _ApplyJobScreenState extends State<ApplyJobScreen> {
   }
 
   Future<void> _reportJob(BuildContext context, String jobId) async {
-    final result = await showModalBottomSheet<String>(
+    final result = await showSmoothModalSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => ReportJobSheet(
         jobTitle: widget.job.title,
         company: widget.job.company,

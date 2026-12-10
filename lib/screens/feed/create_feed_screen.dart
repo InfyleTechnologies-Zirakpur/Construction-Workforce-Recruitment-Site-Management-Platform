@@ -59,7 +59,7 @@ class _CreateFeedScreenState extends State<CreateFeedScreen> {
       final role = await storage.read(key: 'role');
       var cName = await storage.read(key: 'companyName');
 
-      if (role == 'company') {
+      if (role == 'company' || role == 'subcontractor') {
         try {
           final comp = await CompanyRepository().getMyCompanyProfile();
           final p = comp ?? (await CompanyRepository().getMyProfiles()).firstOrNull;
@@ -80,7 +80,7 @@ class _CreateFeedScreenState extends State<CreateFeedScreen> {
 
       if (mounted) {
         setState(() {
-          _isCompany = role == 'company';
+          _isCompany = role == 'company' || role == 'subcontractor';
           if (cName != null && cName.isNotEmpty) {
             _companyName = cName;
           }

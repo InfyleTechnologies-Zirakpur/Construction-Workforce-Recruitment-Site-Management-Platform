@@ -71,7 +71,11 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 MaterialPageRoute(
                   builder: (_) => const SearchScreen(),
                 ),
-              );
+              ).then((_) {
+                if (context.mounted) {
+                  context.read<JobsCubit>().restoreAndRefresh();
+                }
+              });
             },
             borderRadius: BorderRadius.circular(24),
             child: const Padding(

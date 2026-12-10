@@ -10,6 +10,7 @@ class CompleteProfileHeroCard extends StatelessWidget {
   final String phoneNumber;
   final String selectedTrade;
   final Uint8List? photoBytes;
+  final String? photoUrl;
   final bool isUploadingPhoto;
   final VoidCallback onPickPhoto;
 
@@ -20,6 +21,7 @@ class CompleteProfileHeroCard extends StatelessWidget {
     required this.phoneNumber,
     required this.selectedTrade,
     required this.photoBytes,
+    this.photoUrl,
     required this.isUploadingPhoto,
     required this.onPickPhoto,
   });
@@ -62,22 +64,33 @@ class CompleteProfileHeroCard extends StatelessWidget {
                       width: 2.5,
                     ),
                   ),
-                  child: CircleAvatar(
-                    radius: 34,
-                    backgroundColor: Colors.white,
-                    backgroundImage: photoBytes != null ? MemoryImage(photoBytes!) : null,
-                    child: photoBytes == null
-                        ? Center(
-                            child: Text(
-                              name.isNotEmpty ? name[0].toUpperCase() : 'W',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          )
-                        : null,
+                  child: Builder(
+                    builder: (_) {
+                      final trimmedUrl = photoUrl?.trim() ?? '';
+                      final hasUrl = trimmedUrl.isNotEmpty &&
+                          trimmedUrl != 'null' &&
+                          trimmedUrl != 'undefined';
+                      final ImageProvider<Object>? avatarImage = photoBytes != null
+                          ? MemoryImage(photoBytes!)
+                          : (hasUrl ? NetworkImage(trimmedUrl) : null);
+                      return CircleAvatar(
+                        radius: 34,
+                        backgroundColor: Colors.white,
+                        backgroundImage: avatarImage,
+                        child: avatarImage == null
+                            ? Center(
+                                child: Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : 'W',
+                                  style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      );
+                    },
                   ),
                 ),
                 Positioned(

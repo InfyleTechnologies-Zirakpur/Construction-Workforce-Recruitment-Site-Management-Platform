@@ -30,7 +30,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
         ),
       );
     } else {
-      // Company -> CompanyLoginScreen (Email / Password)
+      // Sub Contractor -> CompanyLoginScreen (Email / Password)
       Navigator.of(context).push(
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
@@ -121,7 +121,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                                 index: 0,
                                 title: 'Job Seeker',
                                 description:
-                                    'Your next job is just a tap away. Explore verified site work & assured wages.',
+                                    'Your next job is just a tap away. Explore verified site work & trusted employers.',
                                 imageAsset: 'assets/role_job_seeker.png',
                                 cardBgColor: const Color(0xFFF0F7FE),
                                 cardBorderColor: const Color(0xFFD2E5FC),
@@ -136,7 +136,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                               // Role Card 2: Company (Yellow theme)
                               _buildRoleCard(
                                 index: 1,
-                                title: 'Company',
+                                title: 'Sub Contractor',
                                 description:
                                     'Your next skilled crew is ready. Hire verified tradesmen & manage site hiring.',
                                 imageAsset: 'assets/role_company.png',

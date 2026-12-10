@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/api/api_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/widgets/dialogs/app_confirm_dialog.dart';
+import '../../core/widgets/skeleton/smart_skeleton.dart';
+import '../../features/bloc/worker_blocs.dart';
 import '../../features/repositories/company_repository.dart';
 import '../../features/repositories/worker_repository.dart';
 import '../auth/login_screen.dart';
@@ -106,7 +109,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           await _repo.updateCompanyProfile(profileId, {'logoUrl': url});
         }
         if (mounted) {
-          _showMessage('Company logo updated successfully.');
+          _showMessage('Sub contractor logo updated successfully.');
           _loadProfile();
         }
       }
@@ -142,7 +145,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   Future<void> _logout() async {
     final confirm = await AppConfirmDialog.show(
       context,
-      title: 'Log Out Company?',
+      title: 'Log Out Sub Contractor?',
       message: 'Are you sure you want to log out of your employer portal?',
       confirmLabel: 'Log Out',
       cancelLabel: 'Cancel',
@@ -152,20 +155,14 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     );
 
     if (confirm && mounted) {
+      ApiClient.isLoggingOut = true;
+      try {
+        context.read<FeedCubit>().reset();
+      } catch (_) {}
       try {
         await NotificationService.instance.handleLogout();
       } catch (_) {}
-      try {
-        const storage = FlutterSecureStorage();
-        String? fcmToken;
-        try {
-          fcmToken = await storage.read(key: 'fcmDeviceToken');
-        } catch (_) {}
-        try {
-          await _repo.logout(fcmToken: fcmToken);
-        } catch (_) {}
-        await storage.deleteAll();
-      } catch (_) {}
+      await ApiClient.clearAllStorage();
 
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
@@ -207,26 +204,16 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           onRefresh: _loadProfile,
           child: _isLoading
               ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 60),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(
-                          color: AppColors.companyPrimary,
-                          strokeWidth: 3.5,
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          'Loading company profile...',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: SmartSkeleton.list(
+                    itemCount: 4,
+                    hasLeading: true,
+                    leadingIsCircle: true,
+                    titleWords: 2,
+                    subtitleWords: 2,
+                    hasMeta: true,
+                    hasTags: true,
+                    tagCount: 3,
                   ),
                 )
               : _error != null
@@ -250,7 +237,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                             ),
                             const SizedBox(height: 16),
                             const Text(
-                              'Unable to load company profile',
+                              'Unable to load sub contractor profile',
                               style: TextStyle(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w700,
@@ -389,7 +376,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                       ),
                       icon: const Icon(Icons.logout_rounded, color: AppColors.companyPrimary, size: 18),
                       label: const Text(
-                        'Log Out Company',
+                        'Log Out Sub Contractor',
                         style: TextStyle(
                           color: AppColors.companyPrimary,
                           fontSize: 17,
@@ -416,11 +403,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             p['businessName'] ??
             (p['owner'] is Map ? p['owner']['companyName'] : null) ??
             (p['user'] is Map ? (p['user']['companyName'] ?? p['user']['name']) : null) ??
-            'Company')
+            'Sub Contractor')
         .toString()
         .trim();
     final logoUrl = (p['logoUrl'] ?? p['avatarUrl'])?.toString().trim();
-    final businessType = p['businessType']?.toString().trim() ?? 'Company';
+    final businessType = p['businessType']?.toString().trim() ?? 'Sub Contractor';
     final city = p['city']?.toString().trim() ?? '';
     final state = p['state']?.toString().trim() ?? '';
     final location = [city, state].where((s) => s.isNotEmpty).join(', ');
@@ -486,7 +473,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                               child: (logoUrl == null || !logoUrl.startsWith('http'))
                                   ? Center(
                                       child: Text(
-                                        companyName.isNotEmpty ? companyName[0].toUpperCase() : 'C',
+                                        companyName.isNotEmpty ? companyName[0].toUpperCase() : 'S',
                                         style: const TextStyle(
                                           fontSize: 26,
                                           fontWeight: FontWeight.w800,
@@ -708,7 +695,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             if (p['description'] != null && p['description'].toString().trim().isNotEmpty) ...[
               _buildSectionCard(
                 icon: Icons.info_outline_rounded,
-                title: 'About Company',
+                title: 'About Sub Contractor',
                 child: Text(
                   p['description'].toString().trim(),
                   style: const TextStyle(
@@ -932,7 +919,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   ),
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text(
-                    'Edit Company Details',
+                    'Edit Sub Contractor Details',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -965,7 +952,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                     size: 18,
                   ),
                   label: const Text(
-                    'Log Out Company',
+                    'Log Out Sub Contractor',
                     style: TextStyle(
                       color: AppColors.companyPrimary,
                       fontSize: 17,
