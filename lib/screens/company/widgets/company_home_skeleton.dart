@@ -300,7 +300,7 @@ class CompanyFeedSkeleton extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   children: [
-                    // Filter Chips Row (All Updates, Work Packages, Community, My Posts)
+                    // Filter Chips Row (All Updates, Work Packages, Community)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const NeverScrollableScrollPhysics(),
@@ -311,8 +311,6 @@ class CompanyFeedSkeleton extends StatelessWidget {
                           Bone(width: 138, height: 34, borderRadius: BorderRadius.circular(10)),
                           const SizedBox(width: 8),
                           Bone(width: 96, height: 34, borderRadius: BorderRadius.circular(10)),
-                          const SizedBox(width: 8),
-                          Bone(width: 84, height: 34, borderRadius: BorderRadius.circular(10)),
                         ],
                       ),
                     ),

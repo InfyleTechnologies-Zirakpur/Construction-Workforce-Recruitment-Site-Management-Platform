@@ -8,7 +8,6 @@ import '../../core/services/notification_service.dart';
 import '../auth/choose_role_screen.dart';
 import '../company/company_home_screen.dart';
 import '../home/home_page.dart';
-import '../profile/complete_profile_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -53,14 +52,10 @@ class _SplashScreenState extends State<SplashScreen>
 
     bool isLoggedIn = false;
     bool isCompany = false;
-    bool profileCompleted = false;
-    String? phone;
 
     try {
       String? token = await storage.read(key: 'accessToken');
       String? role = await storage.read(key: 'role');
-      phone = await storage.read(key: 'phone');
-      profileCompleted = (await storage.read(key: 'profileCompleted')) == 'true';
 
       if (token == null || token.isEmpty) {
         const encryptedStorage = FlutterSecureStorage(
@@ -68,9 +63,6 @@ class _SplashScreenState extends State<SplashScreen>
         );
         token = await encryptedStorage.read(key: 'accessToken');
         role ??= await encryptedStorage.read(key: 'role');
-        phone ??= await encryptedStorage.read(key: 'phone');
-        profileCompleted = profileCompleted ||
-            (await encryptedStorage.read(key: 'profileCompleted')) == 'true';
       }
       isLoggedIn = token != null && token.isNotEmpty;
       isCompany = role == 'company' || role == 'subcontractor';
@@ -95,9 +87,7 @@ class _SplashScreenState extends State<SplashScreen>
     final Widget targetScreen = isLoggedIn
         ? (isCompany
             ? const CompanyHomeScreen()
-            : (profileCompleted
-                ? const HomePage(initialNavIndex: 0)
-                : CompleteProfileScreen(phoneNumber: phone ?? '')))
+            : const HomePage(initialNavIndex: 0))
         : const ChooseRoleScreen();
 
     Navigator.of(context).pushReplacement(

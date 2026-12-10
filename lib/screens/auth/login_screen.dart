@@ -8,7 +8,6 @@ import '../../core/utils/api_error_parser.dart';
 import '../../core/utils/responsive.dart';
 import '../../features/repositories/worker_repository.dart';
 import '../home/home_page.dart';
-import '../profile/complete_profile_screen.dart';
 import 'company_login_screen.dart';
 import 'job_seeker_register_screen.dart';
 import 'reset_password_screen.dart';
@@ -103,7 +102,6 @@ class _LoginScreenState extends State<LoginScreen> {
       await storagePlain.write(key: 'phone', value: phone);
 
       final user = data['user'] ?? data['worker'];
-      bool profileCompleted = false;
       if (user is Map) {
         if (user['id'] != null) {
           await storageEncrypted.write(key: 'userId', value: user['id'].toString());
@@ -119,58 +117,15 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
 
-      // Authoritative server flag (present on OTP + password login responses).
-      bool? serverFlag;
-      if (data['isProfileComplete'] is bool) {
-        serverFlag = data['isProfileComplete'] as bool;
-      } else if (data['profileCompleted'] is bool) {
-        serverFlag = data['profileCompleted'] as bool;
-      } else if (data['isNewUser'] is bool) {
-        serverFlag = !(data['isNewUser'] as bool);
-      } else if (user is Map) {
-        if (user['isProfileComplete'] is bool) {
-          serverFlag = user['isProfileComplete'] as bool;
-        } else if (user['profileCompleted'] is bool) {
-          serverFlag = user['profileCompleted'] as bool;
-        } else if (user['isNewUser'] is bool) {
-          serverFlag = !(user['isNewUser'] as bool);
-        }
-      }
-
-      if (serverFlag != null) {
-        profileCompleted = serverFlag;
-        await storageEncrypted.write(key: 'profileCompleted', value: serverFlag.toString());
-        await storagePlain.write(key: 'profileCompleted', value: serverFlag.toString());
-        await storageEncrypted.write(key: 'profileComplete', value: serverFlag.toString());
-        await storagePlain.write(key: 'profileComplete', value: serverFlag.toString());
-      } else {
-        if (user is Map &&
-            user['city'] != null &&
-            user['city'].toString().isNotEmpty &&
-            user['city'] != 'Delhi') {
-          profileCompleted = true;
-        }
-        if (!profileCompleted) {
-          profileCompleted = (await storagePlain.read(key: 'profileCompleted')) == 'true' ||
-              (await storageEncrypted.read(key: 'profileCompleted')) == 'true';
-        }
-        if (profileCompleted) {
-          await storageEncrypted.write(key: 'profileCompleted', value: 'true');
-          await storagePlain.write(key: 'profileCompleted', value: 'true');
-        }
-      }
-
+      // Existing users logging in should land on Home. First-time signup
+      // onboarding is handled by the registration flow separately.
       NotificationService.instance.syncDeviceToken();
 
       if (!mounted) return;
       setState(() => _isLoggingIn = false);
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => profileCompleted
-              ? const HomePage()
-              : CompleteProfileScreen(phoneNumber: phone),
-        ),
+        MaterialPageRoute(builder: (_) => const HomePage()),
         (route) => false,
       );
     } catch (e) {

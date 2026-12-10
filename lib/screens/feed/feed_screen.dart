@@ -34,7 +34,7 @@ class FeedScreen extends StatefulWidget {
 }
 
 class _FeedScreenState extends State<FeedScreen> {
-  // 0 = All Updates, 1 = Work Packages, 2 = Community, 3 = My Posts
+  // 0 = All Updates, 1 = Work Packages, 2 = Community
   int _selectedFilter = 0;
   // 0 = All Updates, 1 = Jobs, 2 = Posts (for Job Seeker Home Feed)
   int _workerFilter = 0;
@@ -249,7 +249,7 @@ class _FeedScreenState extends State<FeedScreen> {
         .push<bool>(MaterialPageRoute(builder: (_) => CreateFeedScreen(isCompany: _isCompany)))
         .then((created) {
       if (created == true && mounted) {
-        setState(() => _selectedFilter = 3);
+        setState(() => _selectedFilter = 0);
       }
     });
   }
@@ -808,7 +808,7 @@ class _FeedScreenState extends State<FeedScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              // Filter Tabs (All Updates, Work Packages, Community, My Posts)
+              // Filter Tabs (All Updates, Work Packages, Community)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -818,10 +818,6 @@ class _FeedScreenState extends State<FeedScreen> {
                     _buildFilterChip('Work Packages (${_workPosts.length})', 1),
                     const SizedBox(width: 8),
                     _buildFilterChip('Community', 2),
-                    if (_isCompany) ...[
-                      const SizedBox(width: 8),
-                      _buildFilterChip('My Posts', 3),
-                    ],
                   ],
                 ),
               ),
@@ -830,7 +826,7 @@ class _FeedScreenState extends State<FeedScreen> {
               // Posts List Section
               BlocBuilder<FeedCubit, LoadState<List<FeedPost>>>(
                 builder: (context, state) {
-                  final waitingWork = _loadingWorkPosts && _selectedFilter != 2 && _selectedFilter != 3;
+                  final waitingWork = _loadingWorkPosts && _selectedFilter != 2;
                   final waitingFeed = (state is Idle || state is Loading) && _selectedFilter != 1;
                   if (waitingWork || waitingFeed) {
                     if (_selectedFilter == 1 && !_loadingWorkPosts) {
@@ -843,7 +839,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         itemBuilder: (_, __) => Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_selectedFilter != 2 && _selectedFilter != 3) ...[
+                            if (_selectedFilter != 2) ...[
                               const WorkPostCardSkeleton(),
                               const WorkPostCardSkeleton(),
                             ],
@@ -930,22 +926,6 @@ class _FeedScreenState extends State<FeedScreen> {
                     }
                     return Column(
                       children: allPosts.map(_buildFeedPost).toList(),
-                    );
-                  }
-
-                  // Filter 3: My Posts Only
-                  if (_selectedFilter == 3) {
-                    final myPosts = allPosts.where((p) => p.isMyPost).toList();
-                    if (myPosts.isEmpty) {
-                      return _buildEmptyState(
-                        textTheme,
-                        'You haven\'t posted anything yet',
-                        title: 'No Posts Yet',
-                        showCreate: _isCompany,
-                      );
-                    }
-                    return Column(
-                      children: myPosts.map(_buildFeedPost).toList(),
                     );
                   }
 
