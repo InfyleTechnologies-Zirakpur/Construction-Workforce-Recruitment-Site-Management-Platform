@@ -38,7 +38,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   late int _tabIndex;
   bool _isLoading = true;
   bool _isSubcontractor = false;
-  int _workSection = 0; // 0: company jobs, 1: work posts
+  int _workSection = 1; // 0: company jobs, 1: work posts
 
   List<Map<String, dynamic>> _applications = [];
   List<Map<String, dynamic>> _companyJobs = [];
@@ -1087,7 +1087,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
               ),
               onEdit: (_) => CompanyPostJobSheet.show(
                 context,
-                myProfile: _myProfile,
                 initialJob: rawJob,
                 onJobPosted: _loadCompanyData,
               ),
@@ -1137,7 +1136,8 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   }
 
   Widget _workSectionSlider() {
-    const options = [(0, 'Company Jobs'), (1, 'My Work Posts')];
+    // const options = [(0, 'Company Jobs'), (1, 'Work Posts')];
+    const options = [(1, 'Work Posts')];
     return Row(
       children: options.map((o) {
         final selected = _workSection == o.$1;
@@ -1326,7 +1326,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
             ? FloatingActionButton(
                 onPressed: () => CompanyPostJobSheet.show(
                   context,
-                  myProfile: _myProfile,
                   onJobPosted: _loadCompanyData,
                 ),
                 backgroundColor: AppColors.companyPrimary,
@@ -1353,12 +1352,15 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                             const SizedBox(height: 16),
                           ],
                           if (_isSubcontractor) ...[
-                            _workSectionSlider(),
+                            // _workSectionSlider(),
                             const SizedBox(height: 14),
                             if (_workSection == 0)
                               const SubcontractorJobsFeed()
                             else
-                              CompanyWorkView(onRefresh: _loadCompanyData),
+                              CompanyWorkView(
+                                onRefresh: _loadCompanyData,
+                                companyWorkPostsOnly: true,
+                              ),
                           ] else
                             CompanyWorkView(onRefresh: _loadCompanyData),
                         ],

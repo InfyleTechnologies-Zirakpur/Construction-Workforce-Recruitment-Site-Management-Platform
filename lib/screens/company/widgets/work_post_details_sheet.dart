@@ -11,12 +11,16 @@ class WorkPostDetailsSheet extends StatefulWidget {
   final bool isSaved;
   final Function(Map<String, dynamic> updatedPost)? onApplied;
 
+  /// Opens the sheet already showing the in-place apply form.
+  final bool startApplying;
+
   const WorkPostDetailsSheet({
     super.key,
     required this.workPost,
     this.onSaveToggle,
     this.isSaved = false,
     this.onApplied,
+    this.startApplying = false,
   });
 
   static void show(
@@ -25,6 +29,7 @@ class WorkPostDetailsSheet extends StatefulWidget {
     VoidCallback? onSaveToggle,
     bool isSaved = false,
     Function(Map<String, dynamic> updatedPost)? onApplied,
+    bool startApplying = false,
   }) {
     showModalBottomSheet(
       context: context,
@@ -35,6 +40,7 @@ class WorkPostDetailsSheet extends StatefulWidget {
         onSaveToggle: onSaveToggle,
         isSaved: isSaved,
         onApplied: onApplied,
+        startApplying: startApplying,
       ),
     );
   }
@@ -46,12 +52,14 @@ class WorkPostDetailsSheet extends StatefulWidget {
 class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
   late bool _saved;
   late Map<String, dynamic> _post;
+  bool _applying = false;
 
   @override
   void initState() {
     super.initState();
     _saved = widget.isSaved || (widget.workPost['saved'] == true);
     _post = Map<String, dynamic>.from(widget.workPost);
+    _applying = widget.startApplying;
   }
 
   String _formatBudget(num amount) {
@@ -68,7 +76,20 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
     if (dateStr == null) return '';
     try {
       final dt = DateTime.parse(dateStr.toString()).toLocal();
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
       return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
     } catch (_) {
       return dateStr.toString();
@@ -79,14 +100,17 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
     final title = _post['title'] ?? 'Work Package';
     final company = _post['company']?['name'] ?? 'Company';
     final site = _post['site'];
-    final siteStr = site is Map ? '${site['name'] ?? ''}, ${site['city'] ?? ''}' : '';
+    final siteStr = site is Map
+        ? '${site['name'] ?? ''}, ${site['city'] ?? ''}'
+        : '';
     final budgetMin = _post['budgetMin'];
     final budgetMax = _post['budgetMax'];
     final budgetStr = (budgetMin != null && budgetMax != null)
         ? '${_formatBudget(budgetMin)} - ${_formatBudget(budgetMax)}'
         : '';
 
-    final text = '🏗️ Civil Work Package: $title\n'
+    final text =
+        '🏗️ Civil Work Package: $title\n'
         '🏢 Company: $company\n'
         '📍 Site: $siteStr\n'
         '💰 Budget: $budgetStr\n'
@@ -98,14 +122,54 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (_applying) {
+      return Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.90,
+        ),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              width: 44,
+              height: 4.5,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Expanded(
+              child: SubcontractorApplySheet(
+                workPost: _post,
+                embedded: true,
+                onBack: () => setState(() => _applying = false),
+                onApplied: (updated) {
+                  setState(() => _post = updated);
+                  widget.onApplied?.call(updated);
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final title = _post['title']?.toString() ?? 'Work Package';
     final description = _post['description']?.toString() ?? '';
-    final company = _post['company'] is Map ? _post['company'] as Map<String, dynamic> : <String, dynamic>{};
+    final company = _post['company'] is Map
+        ? _post['company'] as Map<String, dynamic>
+        : <String, dynamic>{};
     final companyName = company['name']?.toString() ?? 'Client Developer';
     final companyLogo = company['logoUrl']?.toString();
     final isVerified = company['verified'] == true;
 
-    final site = _post['site'] is Map ? _post['site'] as Map<String, dynamic> : <String, dynamic>{};
+    final site = _post['site'] is Map
+        ? _post['site'] as Map<String, dynamic>
+        : <String, dynamic>{};
     final siteName = site['name']?.toString() ?? 'Project Site';
     final city = site['city']?.toString() ?? '';
     final state = site['state']?.toString() ?? '';
@@ -162,14 +226,24 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                             height: 40,
                             fit: BoxFit.cover,
                             headers: const {
-                              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+                              'User-Agent':
+                                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                             },
-                            errorBuilder: (context, error, stackTrace) => const Center(
-                              child: Icon(Icons.business_rounded, color: AppColors.companyPrimary, size: 22),
-                            ),
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                                  child: Icon(
+                                    Icons.business_rounded,
+                                    color: AppColors.companyPrimary,
+                                    size: 22,
+                                  ),
+                                ),
                           )
                         : const Center(
-                            child: Icon(Icons.business_rounded, color: AppColors.companyPrimary, size: 22),
+                            child: Icon(
+                              Icons.business_rounded,
+                              color: AppColors.companyPrimary,
+                              size: 22,
+                            ),
                           ),
                   ),
                 ),
@@ -193,14 +267,21 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                           ),
                           if (isVerified) ...[
                             const SizedBox(width: 4),
-                            const Icon(Icons.verified, size: 16, color: Color(0xFF0284C7)),
+                            const Icon(
+                              Icons.verified,
+                              size: 16,
+                              color: Color(0xFF0284C7),
+                            ),
                           ],
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '$city${city.isNotEmpty && state.isNotEmpty ? ', ' : ''}$state',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -233,21 +314,32 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
 
                 // Budget Highlight Banner
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.companyPrimary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.companyPrimary.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.companyPrimary.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.companyPrimary.withValues(alpha: 0.15),
+                          color: AppColors.companyPrimary.withValues(
+                            alpha: 0.15,
+                          ),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.payments_rounded, color: AppColors.companyPrimary, size: 22),
+                        child: const Icon(
+                          Icons.payments_rounded,
+                          color: AppColors.companyPrimary,
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -256,7 +348,11 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                           children: [
                             const Text(
                               'Budget Package Range',
-                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -271,7 +367,10 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(8),
@@ -279,7 +378,11 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                         ),
                         child: Text(
                           '$durationDays Days',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.companyPrimary),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.companyPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -302,22 +405,37 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                     children: [
                       Text(
                         siteName,
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.dark),
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.dark,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '$city, $state',
-                        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       if (lat != null && lng != null) ...[
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(Icons.my_location, size: 14, color: AppColors.textSecondary),
+                            const Icon(
+                              Icons.my_location,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'GPS: $lat, $lng',
-                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontFamily: 'monospace'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                                fontFamily: 'monospace',
+                              ),
                             ),
                           ],
                         ),
@@ -328,7 +446,10 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                 const SizedBox(height: 18),
 
                 // Roles & Workforce Required Table
-                _sectionHeader(Icons.engineering_rounded, 'Roles & Workers Required'),
+                _sectionHeader(
+                  Icons.engineering_rounded,
+                  'Roles & Workers Required',
+                ),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(
@@ -340,17 +461,54 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                     children: [
                       // Header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: const BoxDecoration(
                           color: Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(11),
+                          ),
                         ),
                         child: const Row(
                           children: [
-                            Expanded(flex: 3, child: Text('Trade', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
-                            Expanded(flex: 2, child: Text('Qty', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                'Trade',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                'Qty',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
                             // Expanded(flex: 3, child: Text('Daily Wage', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
-                            Expanded(flex: 2, child: Text('Min Exp', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary))),
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                'Min Exp',
+                                textAlign: TextAlign.right,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -361,21 +519,61 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                         final trade = r['trade']?.toString() ?? 'Worker';
                         final qty = r['workersRequired']?.toString() ?? '0';
                         final wage = r['wagePerDay']?.toString() ?? '0';
-                        final exp = (r['minExperienceYears'] != null && r['minExperienceYears'] > 0)
+                        final exp =
+                            (r['minExperienceYears'] != null &&
+                                r['minExperienceYears'] > 0)
                             ? '${r['minExperienceYears']}y'
                             : 'Fresher';
 
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: const BoxDecoration(
-                            border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Color(0xFFF1F5F9),
+                                width: 1,
+                              ),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Expanded(flex: 3, child: Text(trade, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.dark))),
-                              Expanded(flex: 2, child: Text('$qty workers', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary))),
+                              Expanded(
+                                flex: 3,
+                                child: Text(
+                                  trade,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.dark,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  '$qty workers',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                               // Expanded(flex: 3, child: Text('₹$wage/day', textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF027A48)))),
-                              Expanded(flex: 2, child: Text(exp, textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary))),
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  exp,
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         );
@@ -390,12 +588,19 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                 const SizedBox(height: 6),
                 Text(
                   description,
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF334155), height: 1.45),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF334155),
+                    height: 1.45,
+                  ),
                 ),
                 const SizedBox(height: 18),
 
                 // Timeline & Deadlines
-                _sectionHeader(Icons.calendar_month_outlined, 'Timeline & Schedule'),
+                _sectionHeader(
+                  Icons.calendar_month_outlined,
+                  'Timeline & Schedule',
+                ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -418,14 +623,20 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                 const SizedBox(height: 18),
 
                 // Required Compliance Documents
-                _sectionHeader(Icons.verified_user_outlined, 'Required Documents'),
+                _sectionHeader(
+                  Icons.verified_user_outlined,
+                  'Required Documents',
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: docs.map((d) {
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(8),
@@ -433,11 +644,19 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.check_circle_outline, size: 14, color: AppColors.companyPrimary),
+                          const Icon(
+                            Icons.check_circle_outline,
+                            size: 14,
+                            color: AppColors.companyPrimary,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             d.toString(),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.dark),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.dark,
+                            ),
                           ),
                         ],
                       ),
@@ -468,8 +687,12 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                     ),
                     child: IconButton(
                       icon: Icon(
-                        _saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                        color: _saved ? AppColors.companyPrimary : AppColors.textSecondary,
+                        _saved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        color: _saved
+                            ? AppColors.companyPrimary
+                            : AppColors.textSecondary,
                       ),
                       onPressed: () {
                         setState(() => _saved = !_saved);
@@ -486,7 +709,10 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: IconButton(
-                      icon: const Icon(Icons.share_outlined, color: AppColors.textSecondary),
+                      icon: const Icon(
+                        Icons.share_outlined,
+                        color: AppColors.textSecondary,
+                      ),
                       onPressed: _sharePost,
                     ),
                   ),
@@ -502,46 +728,50 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFECFDF5),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFA7F3D0)),
+                                border: Border.all(
+                                  color: const Color(0xFFA7F3D0),
+                                ),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.check_circle_rounded, color: Color(0xFF027A48), size: 18),
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(0xFF027A48),
+                                    size: 18,
+                                  ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Proposal Submitted ($applicationCount bids)',
+                                    'Submitted',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                       color: Color(0xFF027A48),
-                                      fontSize: 14,
+                                      fontSize: 18,
                                     ),
                                   ),
                                 ],
                               ),
                             )
                           : ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                SubcontractorApplySheet.show(
-                                  context,
-                                  workPost: _post,
-                                  onApplied: (updated) {
-                                    setState(() => _post = updated);
-                                    widget.onApplied?.call(updated);
-                                  },
-                                );
-                              },
+                              onPressed: () => setState(() => _applying = true),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.companyPrimary,
                                 foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                                 elevation: 0,
                               ),
                               child: const Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text('Apply for Work', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                  Text(
+                                    'Apply for Work',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
                                   SizedBox(width: 6),
                                   Icon(Icons.arrow_forward_rounded, size: 18),
                                 ],
@@ -565,7 +795,11 @@ class _WorkPostDetailsSheetState extends State<WorkPostDetailsSheet> {
         const SizedBox(width: 6),
         Text(
           title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dark),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.dark,
+          ),
         ),
       ],
     );

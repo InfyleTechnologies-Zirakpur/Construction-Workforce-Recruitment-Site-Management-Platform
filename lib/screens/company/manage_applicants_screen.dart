@@ -16,6 +16,7 @@ class ManageApplicantsScreen extends StatefulWidget {
   final String jobId;
   final String jobTitle;
   final String? location;
+  final String? jobDescription;
 
   /// Optional: pass real applications (API shape with `applicant` or `user`).
   /// When null, built-in dummy applicants for Senior Civil Engineer are shown.
@@ -46,6 +47,7 @@ class ManageApplicantsScreen extends StatefulWidget {
     this.onUpdateStatus,
     this.isSubcontractor = false,
     this.onApplicationsChanged,
+    this.jobDescription,
   });
 
   @override
@@ -64,6 +66,7 @@ class _ManageApplicantsScreenState extends State<ManageApplicantsScreen> {
   String _query = '';
   String? _filter; // applied | shortlisted | hired | rejected | null (all)
   bool _isRemoving = false;
+  bool _descExpanded = false;
   late List<Map<String, dynamic>> _apps;
 
   String _appId(Map<String, dynamic> a) => (a['id'] ?? a['_id'] ?? '').toString();
@@ -345,6 +348,7 @@ class _ManageApplicantsScreenState extends State<ManageApplicantsScreen> {
                       style: const TextStyle(fontSize: 13, color: _grey),
                     ),
                   ],
+                  if ((widget.jobDescription ?? '').trim().isNotEmpty) _description(),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _searchCtrl,
@@ -536,6 +540,7 @@ class _ManageApplicantsScreenState extends State<ManageApplicantsScreen> {
                       itemBuilder: (_, i) => _applicantCard(list[i]),
                     ),
             ),
+            
           ],
         ),
       ),
@@ -599,6 +604,48 @@ class _ManageApplicantsScreenState extends State<ManageApplicantsScreen> {
       ),
     );
   }
+
+
+Widget _description() {
+  final text = widget.jobDescription!.trim();
+  final isLong = text.length > 100 || '\n'.allMatches(text).length >= 2;
+
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // height limit so a long description never overflows the screen
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 180),
+          child: SingleChildScrollView(
+            child: Text(
+              text,
+              maxLines: _descExpanded ? null : 2,
+              overflow: _descExpanded ? null : TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, height: 1.4, color: _grey),
+            ),
+          ),
+        ),
+        if (isLong)
+          GestureDetector(
+            onTap: () => setState(() => _descExpanded = !_descExpanded),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _descExpanded ? 'Show less' : 'Read more',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.companyPrimaryDark,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
 
   ({String label, Color bg, Color fg}) _badge(String bucket) {
     switch (bucket) {

@@ -153,7 +153,7 @@ class _SubcontractorJobsFeedState extends State<SubcontractorJobsFeed> {
                       const SizedBox(height: 10),
                       Text(
                         q.isEmpty
-                            ? 'No company job postings yet'
+                            ? 'No subcontractor job posts yet'
                             : 'No matching jobs found',
                         style: const TextStyle(
                           fontSize: 15,
@@ -161,6 +161,17 @@ class _SubcontractorJobsFeedState extends State<SubcontractorJobsFeed> {
                           color: AppColors.dark,
                         ),
                       ),
+                      if (q.isEmpty) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Company jobs appear here when posted for subcontractors.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

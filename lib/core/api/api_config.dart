@@ -2,7 +2,7 @@ class ApiConfig {
   ApiConfig._();
 
   /// Real backend Base URL
-  static const String baseUrl = 'http://192.168.1.6:3000/api/v1';
+  static const String baseUrl = 'http://192.168.1.8:3000/api/v1';
 
   /// Toggle between Static Mock / Bypass mode and Real Backend API.
   /// 

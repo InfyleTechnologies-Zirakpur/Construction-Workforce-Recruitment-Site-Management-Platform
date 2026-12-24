@@ -8,15 +8,20 @@ import 'company_home_skeleton.dart';
 import 'work_post_card.dart';
 
 /// The "Work" tab view for Subcontractor.
-/// 
+///
 /// Renders Work Posts / packages published by Companies for Subcontractors,
 /// allowing subcontractors to browse, search, filter, save, share, and apply.
 class CompanyWorkView extends StatefulWidget {
   final VoidCallback? onRefresh;
 
+  /// When true, loads company subcontract work posts (`GET /work-posts`)
+  /// instead of tender-shaped work packages.
+  final bool companyWorkPostsOnly;
+
   const CompanyWorkView({
     super.key,
     this.onRefresh,
+    this.companyWorkPostsOnly = false,
   });
 
   @override
@@ -50,7 +55,9 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
   Future<void> _loadWorkPosts() async {
     setState(() => _isLoading = true);
     try {
-      final posts = await _repo.getWorkPosts();
+      final posts = widget.companyWorkPostsOnly
+          ? await _repo.getSubcontractWorkPosts()
+          : await _repo.getWorkPosts();
       if (mounted) {
         setState(() {
           _posts = posts;
@@ -95,11 +102,23 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Bone(width: 110, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 110,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 96, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 96,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 82, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 82,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -117,24 +136,31 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
       final desc = (p['description'] ?? '').toString().toLowerCase();
       final comp = (p['company']?['name'] ?? '').toString().toLowerCase();
       final site = p['site'];
-      final siteCity = (site is Map ? (site['city'] ?? '') : '').toString().toLowerCase();
-      final siteName = (site is Map ? (site['name'] ?? '') : '').toString().toLowerCase();
+      final siteCity = (site is Map ? (site['city'] ?? '') : '')
+          .toString()
+          .toLowerCase();
+      final siteName = (site is Map ? (site['name'] ?? '') : '')
+          .toString()
+          .toLowerCase();
 
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           title.contains(query) ||
           desc.contains(query) ||
           comp.contains(query) ||
           siteCity.contains(query) ||
           siteName.contains(query);
 
-      final matchesCity = _selectedCity == null || siteCity == _selectedCity!.toLowerCase();
+      final matchesCity =
+          _selectedCity == null || siteCity == _selectedCity!.toLowerCase();
 
       final isApplied = p['hasApplied'] == true;
       final isSaved = _savedPostIds.contains(p['id']);
 
       if (_activeFilter == 'applied' && !isApplied) return false;
       if (_activeFilter == 'saved' && !isSaved) return false;
-      if (_activeFilter == 'open' && (p['status'] ?? 'open') != 'open') return false;
+      if (_activeFilter == 'open' && (p['status'] ?? 'open') != 'open')
+        return false;
 
       return matchesQuery && matchesCity;
     }).toList();
@@ -159,11 +185,22 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
             onChanged: (val) => setState(() => _searchQuery = val),
             decoration: InputDecoration(
               hintText: 'Search work packages, civil trades, site city...',
-              hintStyle: const TextStyle(fontSize: 13.5, color: AppColors.textMuted),
-              prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textSecondary, size: 20),
+              hintStyle: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textMuted,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.textSecondary,
+                size: 20,
+              ),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18, color: AppColors.textSecondary),
+                      icon: const Icon(
+                        Icons.clear,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
                       onPressed: () {
                         _searchController.clear();
                         setState(() => _searchQuery = '');
@@ -171,7 +208,10 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
                     )
                   : null,
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
             ),
           ),
         ),
@@ -224,17 +264,28 @@ class _CompanyWorkViewState extends State<CompanyWorkView> {
                       color: const Color(0xFFF1F5F9),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.search_off_rounded, size: 36, color: AppColors.textSecondary),
+                    child: const Icon(
+                      Icons.search_off_rounded,
+                      size: 36,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   const Text(
                     'No Work Packages Found',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.dark),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.dark,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'Try modifying your search query or switching filters.',
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
