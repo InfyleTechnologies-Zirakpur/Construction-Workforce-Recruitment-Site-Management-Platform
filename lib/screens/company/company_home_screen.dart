@@ -23,7 +23,7 @@ import 'widgets/company_home_skeleton.dart';
 import 'widgets/company_post_job_sheet.dart';
 import 'widgets/company_work_view.dart';
 import 'widgets/job_card.dart';
-import 'widgets/subcontractor_tenders_view.dart';
+import 'widgets/subcontractor_jobs_feed.dart';
 
 class CompanyHomeScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -38,7 +38,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   late int _tabIndex;
   bool _isLoading = true;
   bool _isSubcontractor = false;
-  bool _didRemapSubTab = false;
+  int _workSection = 0; // 0: company jobs, 1: work posts
 
   List<Map<String, dynamic>> _applications = [];
   List<Map<String, dynamic>> _companyJobs = [];
@@ -90,7 +90,8 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         final rawApps = results[0] as List<Map<String, dynamic>>;
         final profiles = results[1] as List<Map<String, dynamic>>;
         final myProfile = profiles.isNotEmpty ? profiles.first : null;
-        final resolvedIsSub = isSub ||
+        final resolvedIsSub =
+            isSub ||
             myProfile?['role']?.toString().trim().toLowerCase() ==
                 'subcontractor';
         final rawJobs = results[2] as List<Map<String, dynamic>>;
@@ -183,13 +184,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
 
         setState(() {
           _isSubcontractor = resolvedIsSub;
-          if (resolvedIsSub &&
-              !_didRemapSubTab &&
-              (widget.initialTabIndex == 2 || widget.initialTabIndex == 3) &&
-              _tabIndex == widget.initialTabIndex) {
-            _tabIndex = widget.initialTabIndex + 1;
-            _didRemapSubTab = true;
-          }
           _applications = companyApps;
           _myProfile = myProfile;
           _companyJobs = companyJobs;
@@ -775,26 +769,24 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     final salary = raw['salary'] is Map
         ? Map<String, dynamic>.from(raw['salary'] as Map)
         : (payNum > 0
-            ? <String, dynamic>{
-                'min': payNum,
-                'max': payNum,
-                'unit': '/day',
-              }
-            : null);
+              ? <String, dynamic>{'min': payNum, 'max': payNum, 'unit': '/day'}
+              : null);
 
     final expLevel = (raw['experienceLevel'] ?? 'Any').toString().toLowerCase();
     final experience = raw['experience'] is Map
         ? Map<String, dynamic>.from(raw['experience'] as Map)
         : (expLevel.contains('fresher')
-            ? <String, dynamic>{'min': 0, 'max': 1, 'unit': 'years'}
-            : expLevel.contains('experienced')
-                ? <String, dynamic>{'min': 2, 'max': 5, 'unit': 'years'}
-                : <String, dynamic>{'min': 0, 'max': 5, 'unit': 'years'});
+              ? <String, dynamic>{'min': 0, 'max': 1, 'unit': 'years'}
+              : expLevel.contains('experienced')
+              ? <String, dynamic>{'min': 2, 'max': 5, 'unit': 'years'}
+              : <String, dynamic>{'min': 0, 'max': 5, 'unit': 'years'});
 
     final matchingApps = _applications.where((a) {
       final j = a['job'];
       final aJobId =
-          (a['jobId'] ?? a['job_id'] ?? (j is Map ? (j['id'] ?? j['_id']) : null))
+          (a['jobId'] ??
+                  a['job_id'] ??
+                  (j is Map ? (j['id'] ?? j['_id']) : null))
               ?.toString();
       return aJobId == id;
     }).toList();
@@ -827,18 +819,21 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     final totalCount = matchingApps.isNotEmpty
         ? matchingApps.length
         : ((backendApplicants?['total'] as num?)?.toInt() ??
-            (raw['applicantsCount'] as num?)?.toInt() ??
-            0);
+              (raw['applicantsCount'] as num?)?.toInt() ??
+              0);
 
     final createdAt = DateTime.tryParse(raw['createdAt']?.toString() ?? '');
     final postedDaysAgo = raw['postedDaysAgo'] is int
         ? raw['postedDaysAgo'] as int
         : (createdAt != null
-            ? DateTime.now().difference(createdAt.toLocal()).inDays.clamp(0, 999)
-            : 0);
+              ? DateTime.now()
+                    .difference(createdAt.toLocal())
+                    .inDays
+                    .clamp(0, 999)
+              : 0);
 
-    final rawStatus =
-        (raw['displayStatus'] ?? raw['status'] ?? 'published').toString();
+    final rawStatus = (raw['displayStatus'] ?? raw['status'] ?? 'published')
+        .toString();
     final lowerStatus = rawStatus.toLowerCase();
     final statusLabel = (lowerStatus == 'published' || lowerStatus == 'active')
         ? 'Active'
@@ -851,7 +846,8 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       'location': {'city': city, 'state': state},
       'salary': salary,
       'employmentType':
-          (raw['employmentType'] ?? raw['projectType'] ?? 'Contract').toString(),
+          (raw['employmentType'] ?? raw['projectType'] ?? 'Contract')
+              .toString(),
       'experience': experience,
       'applicants': matchingApps.isNotEmpty || backendApplicants == null
           ? {
@@ -868,10 +864,9 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   }
 
   bool _isJobActive(Map<String, dynamic> raw) {
-    final st =
-        (raw['displayStatus'] ?? raw['status'] ?? 'published')
-            .toString()
-            .toLowerCase();
+    final st = (raw['displayStatus'] ?? raw['status'] ?? 'published')
+        .toString()
+        .toLowerCase();
     return st == 'active' || st == 'published';
   }
 
@@ -891,7 +886,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       final locStr = (raw['location'] ?? '').toString().toLowerCase();
       final locDetails = raw['locationDetails'] is Map
           ? '${raw['locationDetails']['city'] ?? ''} ${raw['locationDetails']['state'] ?? ''}'
-              .toLowerCase()
+                .toLowerCase()
           : '';
       final skills = raw['skills'] is List
           ? (raw['skills'] as List).join(' ').toLowerCase()
@@ -972,10 +967,15 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           if (_isSubcontractor && _companyJobs.isNotEmpty) ...[
             const SizedBox(width: 8),
             InkWell(
-              onTap: _isDeletingAllJobs ? null : () => _deleteSubcontractorJobs(),
+              onTap: _isDeletingAllJobs
+                  ? null
+                  : () => _deleteSubcontractorJobs(),
               borderRadius: BorderRadius.circular(20),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEE2E2),
                   borderRadius: BorderRadius.circular(20),
@@ -1093,9 +1093,9 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
               ),
               onDelete: _isSubcontractor
                   ? (id) => _deleteSubcontractorJobs(
-                        jobId: id,
-                        jobTitle: cardJob['title']?.toString(),
-                      )
+                      jobId: id,
+                      jobTitle: cardJob['title']?.toString(),
+                    )
                   : null,
               isDeleting:
                   _isDeletingAllJobs ||
@@ -1111,8 +1111,8 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     final Color activeBg = value == 'closed'
         ? const Color(0xFF374151)
         : (value == 'active'
-            ? const Color(0xFF16A34A)
-            : AppColors.companyPrimary);
+              ? const Color(0xFF16A34A)
+              : AppColors.companyPrimary);
 
     return GestureDetector(
       onTap: () => setState(() => _hiringStatusFilter = value),
@@ -1122,9 +1122,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         decoration: BoxDecoration(
           color: isSelected ? activeBg : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? activeBg : AppColors.border,
-          ),
+          border: Border.all(color: isSelected ? activeBg : AppColors.border),
         ),
         child: Text(
           label,
@@ -1138,11 +1136,47 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
     );
   }
 
+  Widget _workSectionSlider() {
+    const options = [(0, 'Company Jobs'), (1, 'My Work Posts')];
+    return Row(
+      children: options.map((o) {
+        final selected = _workSection == o.$1;
+        return Expanded(
+          child: GestureDetector(
+            onTap: () => setState(() => _workSection = o.$1),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: EdgeInsets.only(right: o.$1 == 0 ? 8 : 0),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.companyPrimary : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: selected ? AppColors.companyPrimary : AppColors.border,
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  o.$2,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final hiringTabIndex = _isSubcontractor ? 3 : 2;
-    final effectiveTabIndex = _tabIndex.clamp(0, _isSubcontractor ? 4 : 3);
+    final hiringTabIndex = 2;
+    final effectiveTabIndex = _tabIndex.clamp(0, 3);
 
     return Theme(
       data: AppTheme.companyTheme(context),
@@ -1176,7 +1210,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                 ).then((_) => _loadCompanyData()),
               ),
         bottomNavigationBar: _isLoading
-            ? CompanyBottomNavSkeleton(itemCount: _isSubcontractor ? 5 : 4)
+            ? const CompanyBottomNavSkeleton(itemCount: 4)
             : Container(
                 decoration: const BoxDecoration(
                   color: Colors.white,
@@ -1243,28 +1277,6 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                       ),
                       label: 'Work',
                     ),
-                    if (_isSubcontractor)
-                      const BottomNavigationBarItem(
-                        icon: Padding(
-                          padding: EdgeInsets.only(bottom: 3),
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedFile01,
-                            color: Color(0xFF6B7280),
-                            size: 22.0,
-                            strokeWidth: 1.8,
-                          ),
-                        ),
-                        activeIcon: Padding(
-                          padding: EdgeInsets.only(bottom: 3),
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedFile02,
-                            color: AppColors.companyPrimary,
-                            size: 22.0,
-                            strokeWidth: 2.5,
-                          ),
-                        ),
-                        label: 'Tenders',
-                      ),
                     const BottomNavigationBarItem(
                       icon: Padding(
                         padding: EdgeInsets.only(bottom: 3),
@@ -1325,10 +1337,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
         body: SafeArea(
           top: effectiveTabIndex != 0,
           child: _isLoading
-              ? CompanyTabLoadingSkeleton(
-                  tabIndex: effectiveTabIndex,
-                  isSubcontractor: _isSubcontractor,
-                )
+              ? CompanyTabLoadingSkeleton(tabIndex: effectiveTabIndex)
               : IndexedStack(
                   index: effectiveTabIndex,
                   children: [
@@ -1343,32 +1352,18 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                             _companyHeader(textTheme),
                             const SizedBox(height: 16),
                           ],
-                          CompanyWorkView(onRefresh: _loadCompanyData),
+                          if (_isSubcontractor) ...[
+                            _workSectionSlider(),
+                            const SizedBox(height: 14),
+                            if (_workSection == 0)
+                              const SubcontractorJobsFeed()
+                            else
+                              CompanyWorkView(onRefresh: _loadCompanyData),
+                          ] else
+                            CompanyWorkView(onRefresh: _loadCompanyData),
                         ],
                       ),
                     ),
-                    if (_isSubcontractor)
-                      RefreshIndicator(
-                        color: AppColors.companyPrimary,
-                        onRefresh: _loadCompanyData,
-                        child: ListView(
-                          padding: const EdgeInsets.all(20),
-                          children: [
-                            if (!_isCompanyVerified) ...[
-                              _companyHeader(textTheme),
-                              const SizedBox(height: 16),
-                            ],
-                            SubcontractorTendersView(
-                              onRefresh: _loadCompanyData,
-                              onPostJob: () => CompanyPostJobSheet.show(
-                                context,
-                                myProfile: _myProfile,
-                                onJobPosted: _loadCompanyData,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     RefreshIndicator(
                       color: AppColors.companyPrimary,
                       onRefresh: _loadCompanyData,

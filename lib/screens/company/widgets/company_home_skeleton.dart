@@ -87,9 +87,21 @@ class WorkPostCardSkeleton extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              Bone(width: 112, height: 24, borderRadius: BorderRadius.circular(6)),
-              Bone(width: 104, height: 24, borderRadius: BorderRadius.circular(6)),
-              Bone(width: 86, height: 24, borderRadius: BorderRadius.circular(6)),
+              Bone(
+                width: 112,
+                height: 24,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              Bone(
+                width: 104,
+                height: 24,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              Bone(
+                width: 86,
+                height: 24,
+                borderRadius: BorderRadius.circular(6),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -226,10 +238,7 @@ class FeedPostCardSkeleton extends StatelessWidget {
 class CompanyFeedSkeleton extends StatelessWidget {
   final bool includeGradientHeader;
 
-  const CompanyFeedSkeleton({
-    super.key,
-    this.includeGradientHeader = true,
-  });
+  const CompanyFeedSkeleton({super.key, this.includeGradientHeader = true});
 
   @override
   Widget build(BuildContext context) {
@@ -306,13 +315,29 @@ class CompanyFeedSkeleton extends StatelessWidget {
                       physics: const NeverScrollableScrollPhysics(),
                       child: Row(
                         children: [
-                          Bone(width: 100, height: 34, borderRadius: BorderRadius.circular(10)),
+                          Bone(
+                            width: 100,
+                            height: 34,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           const SizedBox(width: 8),
-                          Bone(width: 138, height: 34, borderRadius: BorderRadius.circular(10)),
+                          Bone(
+                            width: 138,
+                            height: 34,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           const SizedBox(width: 8),
-                          Bone(width: 96, height: 34, borderRadius: BorderRadius.circular(10)),
+                          Bone(
+                            width: 96,
+                            height: 34,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           const SizedBox(width: 8),
-                          Bone(width: 84, height: 34, borderRadius: BorderRadius.circular(10)),
+                          Bone(
+                            width: 84,
+                            height: 34,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ],
                       ),
                     ),
@@ -366,19 +391,14 @@ class CompanyFeedSkeleton extends StatelessWidget {
 class CompanyBottomNavSkeleton extends StatelessWidget {
   final int itemCount;
 
-  const CompanyBottomNavSkeleton({
-    super.key,
-    this.itemCount = 4,
-  });
+  const CompanyBottomNavSkeleton({super.key, this.itemCount = 4});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFF1F5F9), width: 1.0),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1.0)),
       ),
       child: SafeArea(
         top: false,
@@ -421,13 +441,8 @@ class CompanyBottomNavSkeleton extends StatelessWidget {
 /// major UI layout while data initializes.
 class CompanyTabLoadingSkeleton extends StatelessWidget {
   final int tabIndex;
-  final bool isSubcontractor;
 
-  const CompanyTabLoadingSkeleton({
-    super.key,
-    required this.tabIndex,
-    this.isSubcontractor = false,
-  });
+  const CompanyTabLoadingSkeleton({super.key, required this.tabIndex});
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +450,7 @@ class CompanyTabLoadingSkeleton extends StatelessWidget {
       return const CompanyFeedSkeleton(includeGradientHeader: true);
     }
 
-    final effectiveTab = (isSubcontractor && tabIndex == 2) ? 1 : tabIndex;
+    final effectiveTab = tabIndex;
 
     return Skeletonizer(
       enabled: true,
@@ -446,15 +461,31 @@ class CompanyTabLoadingSkeleton extends StatelessWidget {
         children: switch (effectiveTab) {
           // Tab 1 (Work) or Tab 2 (Subcontractor Tenders)
           1 => [
-            Bone(width: double.infinity, height: 46, borderRadius: BorderRadius.circular(12)),
+            Bone(
+              width: double.infinity,
+              height: 46,
+              borderRadius: BorderRadius.circular(12),
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Bone(width: 110, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 110,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 96, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 96,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 82, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 82,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -467,11 +498,23 @@ class CompanyTabLoadingSkeleton extends StatelessWidget {
           _ => [
             Row(
               children: [
-                Bone(width: 78, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 78,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 88, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 88,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 const SizedBox(width: 8),
-                Bone(width: 96, height: 32, borderRadius: BorderRadius.circular(10)),
+                Bone(
+                  width: 96,
+                  height: 32,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ],
             ),
             const SizedBox(height: 16),
