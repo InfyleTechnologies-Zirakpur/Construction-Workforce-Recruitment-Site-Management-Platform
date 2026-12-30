@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -95,12 +96,12 @@ class NotificationService {
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional) {
-        // 4. Get FCM token
+        // 4. Get FCM token without blocking app launch on network timeout
         final token = await _messaging.getToken();
         if (token != null) {
           // ignore: avoid_print
           print('🔔 [FCM] Device Token: $token');
-          await registerDeviceToken(token);
+          unawaited(registerDeviceToken(token));
         }
 
         // 5. Listen for token refresh

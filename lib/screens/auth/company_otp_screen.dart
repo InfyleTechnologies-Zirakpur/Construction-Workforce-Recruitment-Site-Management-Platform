@@ -16,11 +16,13 @@ class CompanyOtpScreen extends StatefulWidget {
   /// Normalized 10-digit phone (without +91)
   final String phone;
   final int resendSeconds;
+  final String? initialAutoOtp;
 
   const CompanyOtpScreen({
     super.key,
     required this.phone,
     this.resendSeconds = 60,
+    this.initialAutoOtp,
   });
 
   @override
@@ -48,7 +50,14 @@ class _CompanyOtpScreenState extends State<CompanyOtpScreen> {
       if (mounted) setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
+      if (!mounted) return;
+      final autoOtp = widget.initialAutoOtp?.trim() ?? '';
+      if (autoOtp.length == _otpLength && !_isVerifying) {
+        _otpController.text = autoOtp;
+        _handleVerify();
+      } else {
+        _focusNode.requestFocus();
+      }
     });
   }
 

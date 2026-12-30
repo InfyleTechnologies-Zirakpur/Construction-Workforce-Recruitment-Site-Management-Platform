@@ -3,8 +3,10 @@ import 'package:construction_workforce_recruitment_site_management_platform/core
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get/get.dart';
 
 import '../../core/services/notification_service.dart';
+import '../../features/company_portal/auth/company_portal_auth_controller.dart';
 import '../auth/choose_role_screen.dart';
 import '../company/company_home_screen.dart';
 import '../home/home_page.dart';
@@ -52,7 +54,8 @@ class _SplashScreenState extends State<SplashScreen>
     const storage = FlutterSecureStorage();
 
     bool isLoggedIn = false;
-    bool isCompany = false;
+    bool isCompanyPortal = false;
+    bool isSubcontractor = false;
     bool profileCompleted = false;
     String? phone;
 
@@ -73,14 +76,16 @@ class _SplashScreenState extends State<SplashScreen>
             (await encryptedStorage.read(key: 'profileCompleted')) == 'true';
       }
       isLoggedIn = token != null && token.isNotEmpty;
-      isCompany = role == 'company' || role == 'subcontractor';
+      isCompanyPortal = role == 'company';
+      isSubcontractor = role == 'subcontractor';
       if (isLoggedIn) {
         ApiClient.setAuthToken(token);
         NotificationService.instance.syncDeviceToken();
       }
     } catch (_) {
       isLoggedIn = false;
-      isCompany = false;
+      isCompanyPortal = false;
+      isSubcontractor = false;
     }
 
     // Keep splash visible for 2.2 seconds for a smooth branded experience
@@ -92,13 +97,23 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (!mounted) return;
 
-    final Widget targetScreen = isLoggedIn
-        ? (isCompany
-            ? const CompanyHomeScreen()
-            : (profileCompleted
-                ? const HomePage(initialNavIndex: 0)
-                : CompleteProfileScreen(phoneNumber: phone ?? '')))
-        : const ChooseRoleScreen();
+    final Widget targetScreen;
+    if (!isLoggedIn) {
+      targetScreen = const ChooseRoleScreen();
+    } else if (isCompanyPortal) {
+      final authCtrl = Get.isRegistered<CompanyPortalAuthController>()
+          ? Get.find<CompanyPortalAuthController>()
+          : Get.put(CompanyPortalAuthController(), permanent: true);
+      targetScreen = await authCtrl.resolveCompanyStartupScreen();
+    } else if (isSubcontractor) {
+      targetScreen = const CompanyHomeScreen();
+    } else {
+      targetScreen = profileCompleted
+          ? const HomePage(initialNavIndex: 0)
+          : CompleteProfileScreen(phoneNumber: phone ?? '');
+    }
+
+    if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

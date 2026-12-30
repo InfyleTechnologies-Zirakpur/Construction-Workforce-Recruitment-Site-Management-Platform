@@ -10,9 +10,11 @@ class AppColors {
 
   /// Dark typography and prominent headers
   static const Color dark = Color(0xFF101828);
+  static const Color textPrimary = Color(0xFF1E2A38);
 
   /// App scaffold and surface background
   static const Color background = Color(0xFFF9FAFB);
+  static const Color surface = Colors.white;
 
   /// Card surface
   static const Color card = Colors.white;
@@ -28,9 +30,17 @@ class AppColors {
 
   /// Danger / error actions
   static const Color error = Color(0xFFD92D20);
+  static const Color errorSoft = Color(0xFFFEE2E2);
 
   /// Success actions
   static const Color success = Color(0xFF16A34A);
+  static const Color successSoft = Color(0xFFDCFCE7);
+
+  /// Warning & Info status tokens
+  static const Color warning = Color(0xFFD97706);
+  static const Color warningSoft = Color(0xFFFEF3C7);
+  static const Color info = Color(0xFF2563EB);
+  static const Color infoSoft = Color(0xFFEFF6FF);
 
   /// Blue accents
   static const Color blue = Color(0xFF007BFF);
@@ -45,6 +55,7 @@ class AppColors {
   static const Color companyPrimary = Color(0xFFF7B532);
   static const Color companyPrimaryDark = Color(0xFFD99B1E);
   static const Color companyPrimaryLight = Color(0xFFFFFBEB);
+  static const Color companyPrimarySoft = Color(0xFFFFFBEB);
   static const Color companySurface = Color(0xFFFDF9EA);
   static const Color companyBorder = Color(0xFFFBE4B4);
   static const Color companyWave = Color(0xFFFFDF94);
@@ -52,4 +63,7 @@ class AppColors {
   static const Color companyTagBackground = Color(0xFFFFFBEB);
   static const Color companyTagBorder = Color(0xFFFDE68A);
   static const Color companyTagText = Color(0xFFB45309);
+
+
+
 }

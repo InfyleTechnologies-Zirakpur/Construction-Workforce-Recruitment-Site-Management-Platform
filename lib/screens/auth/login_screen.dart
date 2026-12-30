@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/config/demo_auto_login_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/api_error_parser.dart';
@@ -9,6 +10,7 @@ import '../../core/utils/responsive.dart';
 import '../../features/repositories/worker_repository.dart';
 import '../home/home_page.dart';
 import '../profile/complete_profile_screen.dart';
+import 'choose_role_screen.dart';
 import 'company_login_screen.dart';
 import 'job_seeker_register_screen.dart';
 import 'reset_password_screen.dart';
@@ -27,9 +29,32 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoggingIn = false;
+  String? _lastAutoLoginPhone;
   String? _contactError;
   String? _passwordError;
   String? _generalError;
+
+  @override
+  void initState() {
+    super.initState();
+    _contactController.addListener(_onPhoneChangedForDemoAutoLogin);
+  }
+
+  void _onPhoneChangedForDemoAutoLogin() {
+    final normalized = DemoAutoLoginConfig.normalizePhone(_contactController.text);
+    final demoPass = DemoAutoLoginConfig.jobSeekerPasswordFor(normalized);
+    if (demoPass == null) {
+      _lastAutoLoginPhone = null;
+      return;
+    }
+    if (_lastAutoLoginPhone != normalized && !_isLoggingIn) {
+      _lastAutoLoginPhone = normalized;
+      _passwordController.text = demoPass;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isLoggingIn) _handlePasswordLogin();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -253,7 +278,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                         fit: BoxFit.contain,
                                       ),
                                       IconButton(
-                                        onPressed: () => Navigator.maybePop(context),
+                                        onPressed: () {
+                                          FocusScope.of(context).unfocus();
+                                          if (Navigator.of(context).canPop()) {
+                                            Navigator.of(context).pop();
+                                          } else {
+                                            Navigator.of(context)
+                                                .pushAndRemoveUntil(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const ChooseRoleScreen(),
+                                              ),
+                                              (_) => false,
+                                            );
+                                          }
+                                        },
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
                                         icon: const Icon(
@@ -264,38 +303,53 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     ],
                                   ),
-                                  if (!isKeyboardOpen) ...[
-                                    const Spacer(),
-                                    RichText(
-                                      text: TextSpan(
-                                        text: 'Find your \n',
-                                        style: TextStyle(
-                                          fontSize: context.sp(26),
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                          height: 1.15,
-                                          letterSpacing: -0.5,
-                                        ),
-                                        children: const [
-                                          TextSpan(
-                                            text: 'next site job.',
-                                            style: TextStyle(
-                                              color: AppColors.primary,
-                                            ),
+                                  if (!isKeyboardOpen)
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.bottomLeft,
+                                        child: SingleChildScrollView(
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              RichText(
+                                                text: TextSpan(
+                                                  text: 'Find your \n',
+                                                  style: TextStyle(
+                                                    fontSize: context.sp(26),
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Colors.white,
+                                                    height: 1.15,
+                                                    letterSpacing: -0.5,
+                                                  ),
+                                                  children: const [
+                                                    TextSpan(
+                                                      text: 'next site job.',
+                                                      style: TextStyle(
+                                                        color: AppColors.primary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              SizedBox(height: context.h(6)),
+                                              Text(
+                                                'Log in to browse site jobs, track applications & get hired.',
+                                                style: TextStyle(
+                                                  fontSize: context.sp(14),
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.85),
+                                                ),
+                                              ),
+                                              SizedBox(height: context.h(12)),
+                                            ],
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
-                                    SizedBox(height: context.h(6)),
-                                    Text(
-                                      'Log in to browse site jobs, track applications & get hired.',
-                                      style: TextStyle(
-                                        fontSize: context.sp(14),
-                                        color: Colors.white.withOpacity(0.85),
-                                      ),
-                                    ),
-                                    SizedBox(height: context.h(12)),
-                                  ],
                                 ],
                               ),
                             ),

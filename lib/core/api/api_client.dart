@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../main.dart';
+import '../../screens/auth/company_login_screen.dart';
 import '../../screens/auth/login_screen.dart';
+import '../utils/app_logger.dart';
 import 'api_config.dart';
 import 'dummy_api_interceptor.dart';
 
@@ -10,10 +12,13 @@ class ApiClient {
   static String? accessToken;
   static bool isLoggingOut = false;
   static bool _isHandling401 = false;
+  static Future<void> Function()? onCompanyUnauthorized;
 
   static bool _isPublicAuthPath(String path) {
     return path.startsWith('/auth/login') ||
         path.startsWith('/auth/register') ||
+        path.startsWith('/auth/company/roles') ||
+        path.startsWith('/auth/company/resend-otp') ||
         path.startsWith('/auth/signup') ||
         path.startsWith('/auth/verify-otp') ||
         path.startsWith('/auth/request-otp') ||
@@ -152,21 +157,38 @@ class ApiClient {
                 !_isPublicAuthPath(path) &&
                 !_isLogoutOrDevicePath(path)) {
               _isHandling401 = true;
+              String? role;
+              try {
+                const enc = FlutterSecureStorage(
+                  aOptions: AndroidOptions(encryptedSharedPreferences: true),
+                );
+                const plain = FlutterSecureStorage();
+                role = (await enc.read(key: 'role')) ??
+                    (await plain.read(key: 'role'));
+              } catch (_) {}
               await clearAllStorage();
-              final navState = navigatorKey.currentState;
-              if (navState != null && navState.mounted) {
-                ScaffoldMessenger.of(navState.context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Session expired or unauthorized. Please log in again.',
+              if (role == 'company' && onCompanyUnauthorized != null) {
+                await onCompanyUnauthorized!.call();
+              } else {
+                final navState = navigatorKey.currentState;
+                if (navState != null && navState.mounted) {
+                  ScaffoldMessenger.of(navState.context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Session expired or unauthorized. Please log in again.',
+                      ),
+                      backgroundColor: Colors.red,
                     ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-                navState.pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
+                  );
+                  navState.pushAndRemoveUntil(
+                    MaterialPageRoute(
+                      builder: (_) => role == 'subcontractor'
+                          ? const CompanyLoginScreen()
+                          : const LoginScreen(),
+                    ),
+                    (route) => false,
+                  );
+                }
               }
             }
           }
@@ -174,6 +196,7 @@ class ApiClient {
         },
       ),
     );
+    dio.interceptors.add(ApiLogInterceptor());
   }
 
   static final ApiClient instance = ApiClient._();

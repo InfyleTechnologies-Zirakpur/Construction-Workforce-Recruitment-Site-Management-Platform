@@ -529,6 +529,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       'skills': effectiveSkills,
       'experience': experienceList,
       'education': educationList,
+      'profileCompleted': true,
     };
     if (email.isNotEmpty) {
       body['email'] = email;

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/config/demo_auto_login_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_error_parser.dart';
 import '../../core/utils/responsive.dart';
 import '../../features/repositories/company_repository.dart';
+import 'choose_role_screen.dart';
 import 'company_otp_screen.dart';
 import 'company_register_screen.dart';
 
@@ -23,6 +25,27 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
 
   bool _loading = false;
   String? _error;
+  String? _lastAutoLoginPhone;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneCtrl.addListener(_onPhoneChangedForDemoAutoLogin);
+  }
+
+  void _onPhoneChangedForDemoAutoLogin() {
+    final normalized = DemoAutoLoginConfig.normalizePhone(_phoneCtrl.text);
+    if (!DemoAutoLoginConfig.isSubcontractorDemo(normalized)) {
+      _lastAutoLoginPhone = null;
+      return;
+    }
+    if (_lastAutoLoginPhone != normalized && !_loading) {
+      _lastAutoLoginPhone = normalized;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_loading) _sendOtp();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -52,6 +75,12 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
     try {
       final res = await _repo.sendSubcontractorLoginOtp(phone: phone);
       final waitSec = (res['resendAvailableInSeconds'] as num?)?.toInt() ?? 60;
+      final autoOtp = res['otp']?.toString().trim() ?? '';
+      final initialAutoOtp = autoOtp.length == 6 &&
+              (res['autoLogin'] == true ||
+                  DemoAutoLoginConfig.isSubcontractorDemo(phone))
+          ? autoOtp
+          : null;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -62,7 +91,11 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
       );
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => CompanyOtpScreen(phone: phone, resendSeconds: waitSec),
+          builder: (_) => CompanyOtpScreen(
+            phone: phone,
+            resendSeconds: waitSec,
+            initialAutoOtp: initialAutoOtp,
+          ),
         ),
       );
     } catch (e) {
@@ -133,7 +166,19 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                       children: [
                         InkWell(
                           borderRadius: BorderRadius.circular(20),
-                          onTap: () => Navigator.pop(context),
+                          onTap: () {
+                            FocusScope.of(context).unfocus();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (_) => const ChooseRoleScreen(),
+                                ),
+                                (_) => false,
+                              );
+                            }
+                          },
                           child: const Padding(
                             padding: EdgeInsets.all(6.0),
                             child: Icon(Icons.arrow_back,
